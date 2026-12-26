@@ -38,6 +38,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>NSCalendarsUsageDescription</key><string>Paraplui keeps a calendar of its own with the dates you choose. It does not read your other calendars.</string>
 </dict></plist>
 PLIST
+plutil -replace CFBundleShortVersionString -string "${PARAPLUI_VERSION:-1.0}" "$app/Contents/Info.plist"
 [[ -n "$python" ]] && ditto "$python" "$app/Contents/Resources/python"
 codesign --force --sign - "$app"
 rm -rf "Paraplui.app"

@@ -6,7 +6,7 @@
 | `organizer/` | The server, the store, sharing and the command line. `system.py` has what differs between Mac and Windows, and `window.py` is the window on Windows |
 | `agents/` | Instructions for work on the plan |
 | `mac/` | The window and the calendar. `mac/build.sh` is needed only when something here changes |
-| `release/` | `release/build.sh` makes the files to download, with Python included, in `dist/` |
+| `release/` | `release/build.sh` makes the files to download, with Python included, in `dist/`. `.github/workflows/release.yml` does it on GitHub when a tag such as `v1.0.1` is pushed, and puts them under Releases |
 | `tests/` | Tests |
 
 ## Run it from the code
