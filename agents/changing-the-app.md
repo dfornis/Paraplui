@@ -9,6 +9,10 @@
 | `release/` | `release/build.sh` makes the files to download, with Python included, in `dist/` |
 | `tests/` | Tests |
 
+## Run it from the code
+
+It needs Python 3.9 or later and no packages. `python3 -m organizer.server --open` opens it in the browser. On a Mac, `mac/build.sh` makes `Paraplui.app`, and needs Apple's command line tools (`xcode-select --install`).
+
 ## The plan of the person
 
 - It lies in `my-plan/`, which Git ignores, or in the folder that `PHD_PLAN` names. Only `organizer/place.py` knows where.

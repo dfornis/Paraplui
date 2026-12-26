@@ -24,7 +24,7 @@ for target in ${@:-mac-arm64 mac-x86_64 windows}; do
   mkdir -p "$out"
   tar -xzf "$file" -C "$work/$target"
   # Named one by one, so that nothing personal can come along.
-  for part in agents organizer tests web README.md AGENTS.md CLAUDE.md plan .gitignore; do ditto "$part" "$out/$part"; done
+  for part in agents docs organizer tests web README.md AGENTS.md CLAUDE.md plan .gitignore; do ditto "$part" "$out/$part"; done
   find "$out" \( -name __pycache__ -o -name .DS_Store \) -prune -exec rm -rf {} +
   python="$work/$target/python"
   if [[ $target == windows ]]; then

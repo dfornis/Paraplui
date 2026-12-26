@@ -16,6 +16,8 @@ The command `./plan` is in the folder of the app and works from any folder. All 
 ./plan backup
 ```
 
+To restore a backup, run `./plan adopt PATH`. It fills an empty plan from a backup or from the folder of another plan, and never overwrites anything. If the plan is not empty, quit the app and move `my-plan` aside first. Ask the person before you do, and never delete it.
+
 On Windows, write `.\plan` in PowerShell and `plan` in the command prompt, and give the JSON in a file.
 
 ## Save

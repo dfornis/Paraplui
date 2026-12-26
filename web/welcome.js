@@ -26,6 +26,6 @@ function welcomePage(){
  <form id="quickadd" class="line">${icon('plus',13)}<input id="quickadd-title" name="title" placeholder="${esc(tr('Link or name'))}" aria-label="${esc(tr('Link or name'))}" autocomplete="off"><select name="kind" class="quietselect" aria-label="${esc(tr('Type'))}">${['conference','school','grant'].map(k=>opt(k,types[k],'')).join('')}</select><label>${tr('Deadline')} <input type="date" name="due"></label></form></section>
  <section><h3>${tr('Task')}</h3>${tasks.map(task).join('')}${newTask('common')}</section></details>`;
  return `<div class="welcome"><h1>${tr('Set up your plan with an LLM')}</h1>
- <p class="soft">${tr('Paraplui keeps your articles, conferences, grants and deadlines on one timeline. You tell an LLM what you are working on. It searches for you and fills in the plan, and you decide what stays. Take one step at a time, or write steps 2 to 4 in the same message.')}</p>
+ <p class="soft">${tr('Paraplui keeps your articles, conferences, grants and deadlines on one timeline. You tell an LLM what you are working on. It searches and fills in the plan. Take one step at a time, or write steps 2 to 4 in the same message.')}</p>
  <div class="two"><div>${steps}</div><aside><h2>${tr('See what it can look like')}</h2><p>${tr('A made-up PhD student with five articles, and the conferences and grants that the LLM has found. You can click and change everything.')}</p>${act(tr('Open the example plan')+icon('next',13),'example','','btn')}${again?'':byHand()}</aside></div></div>`;
 }
