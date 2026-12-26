@@ -1,0 +1,8 @@
+#!/bin/sh
+# Read and change the plan from any folder: plan list, plan show ID, plan --help
+# The Python that came with the app is used if there is one.
+cd -- "$(dirname -- "$0")" || exit
+for own in Paraplui.app/Contents/Resources/python/bin/python3 python/python.exe; do
+  [ -x "$own" ] && exec "$own" -B -X utf8 -m organizer.cli "$@"
+done
+exec python3 -m organizer.cli "$@"
