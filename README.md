@@ -42,9 +42,40 @@
 1. Download Paraplui for [Mac](https://github.com/dfornis/Paraplui/releases/latest/download/Paraplui-mac-arm64.zip) (macOS 12 or later) or [Windows](https://github.com/dfornis/Paraplui/releases/latest/download/Paraplui-windows.zip) and unpack it.
 2. Open `Paraplui.app` (Mac) or `Paraplui.cmd` (Windows). Leave it in the folder, since it needs the other files.
 
-The app is not signed, so you get a warning the first time. On a Mac, go to System Settings → Privacy & Security and click **Open Anyway**. On Windows, click **More info** and then **Run anyway**.
+### The first time you open it
 
-To update, download the new version and move the folder `my-plan` to it. Your plan is saved there.
+The app is not signed with a paid developer account, so the computer blocks it until you allow it. You only do this once for each version you download.
+
+**Mac**
+
+1. Open `Paraplui.app`. A warning says that it was not opened. Click **Done**, not **Move to Trash**.
+2. Open **System Settings** and click **Privacy & Security** in the sidebar.
+3. Scroll down to **Security**. Next to the message about Paraplui, click **Open Anyway**.
+4. Confirm with **Open Anyway** and your password or Touch ID.
+
+The button is there for about an hour after you tried to open the app. If it is missing, open the app again.
+
+**Windows**
+
+1. Open `Paraplui.cmd`. If a blue warning appears, click **More info**.
+2. Click **Run anyway**.
+
+### Without the warning on a Mac
+
+An app that is built on your own Mac is not blocked. Ask Claude Code or Codex to install Paraplui from this page, or run this in the terminal:
+
+```sh
+git clone https://github.com/dfornis/Paraplui.git
+cd Paraplui
+mac/build.sh
+open Paraplui.app
+```
+
+### Update
+
+If you use the zip file, download the new version and move the folder `my-plan` to it. Your plan is saved there.
+
+If you built the app yourself, quit it and run `git pull && mac/build.sh` in its folder.
 
 ## Usage
 
