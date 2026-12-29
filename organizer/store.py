@@ -18,7 +18,7 @@ from .problem import Problem
 
 # The layout of the records. A change that older plans have to follow raises the number
 # and adds a function to CHANGES in changes.py.
-LAYOUT = 2
+LAYOUT = 3
 CHANGES = changes.CHANGES
 KINDS = ("article", "conference", "grant", "school", "task", "resource")
 DATES = ("opens", "due", "decision", "start", "end")
@@ -34,7 +34,7 @@ PROPOSABLE = {"title", "status", "stage", "description", "notes", "coauthors", "
               "month", *DATES}
 STAGES = ("idea", "in-progress", "with-journal", "accepted", "published")
 JOURNAL = ("considered", "submitted", "revision", "accepted", "published", "rejected")
-TASK = ("suggested", "todo", "half-done", "done")
+TASK = ("todo", "half-done", "done")
 APPLICATION = ("undecided", "interested", "to-apply", "to-attend", "applied", "accepted", "granted", "rejected", "declined")
 OPPORTUNITIES = ("conference", "grant", "school")
 COMMON = "common"

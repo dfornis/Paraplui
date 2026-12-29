@@ -14,17 +14,15 @@ function taskLine(r,time=''){
  ${more?`<div class="more">${field(r,'notes',tr('A note on the task'))}<div class="bar">${time?'':`<label>${tr('Belongs to')} ${choose(r,'paper',tr('Belongs to'),homes(),home(r))}</label>`}${flag(r,'deadline',tr('Deadline'))}${flag(r,'waiting',tr('Waiting for someone else'),'wait')}${sleeping(r)?act(tr('Show now'),'wake',r.id,'link'):''}<span class="grow"></span>${act(icon('trash',14),'remove',r.id,'mini',tr('Remove the task'))}</div></div>`:''}${time}</div>`;
 }
 const newTask=(parent,hint=tr('E.g. “read the draft 28 Jan”'),after='')=>`<form class="newtask line" data-parent="${esc(parent)}" ${after?`data-after="${after}"`:''}>${icon('plus',13)}<input id="newtask-${esc(parent)}${after&&'-'+after}" name="title" placeholder="${esc(hint)}" aria-label="${esc(tr('New task'))}" autocomplete="off"><span class="new">${act(tr('date'),'newdate',parent,'when',tr('Add a date'))}${act(icon('deadline',14),'newdeadline',parent,'mini',tr('Save as a deadline'))}${act(icon('notes',13),'newnote',parent,'mini',tr('Add a note'))}${act(icon('check',14),'newdone',parent+(after&&'-'+after),'mini',tr('Save the task'))}</span></form>`;
-const ideaLine=r=>`<div class="line pale"><span class="grow">${esc(r.title)}${find(r.after)?`<small>${esc(afterText(r))}</small>`:''}${r.notes?`<small>${esc(r.notes)}</small>`:''}</span><small class="mark">${tr('suggestion')}</small><time>${dueText(r)}</time><span class="answer">${act(tr('Keep'),'keep',r.id,'link')}${act(tr('Drop'),'remove',r.id,'link')}</span></div>`;
 const back=(key,name,list,action,text)=>list.length?`<details class="fold" data-fold="${key}"><summary>${name} (${list.length})</summary>${list.map(r=>`<div class="line"><span class="grow">${esc(r.title)}</span>${act(text,action,r.id,'link')}</div>`).join('')}</details>`:'';
 // Removed tasks lie last in the window, out of the way.
 const goneTasks=rows=>back('gone',tr('Removed tasks'),rows.filter(r=>!active(r)),'restore',tr('Restore'));
 function tasksBlock(rows,parent){
- const open=openTasks(rows),later=laterTasks(rows),call=find(parent),ideas=rows.filter(proposal),ready=rows.filter(done);
+ const open=openTasks(rows),later=laterTasks(rows),call=find(parent),ready=rows.filter(done);
  return `<section><h3>${tr('Tasks')}</h3><div>${open.map(r=>taskLine(r)).join('')}</div>
  ${newTask(parent)}
  ${later.length?`<h4>${tr('For later')}</h4>${later.map(r=>`<div class="later">${taskLine(r)}<small>${esc(afterText(r,parent))}</small></div>`).join('')}`:''}
  ${call&&chosen(call)&&!outcomeOf(call)?newTask(parent,tr('Write a task for later, if it is a yes'),'yes'):''}
- ${ideas.length?`<h4>${tr('Suggestions')}</h4>${ideas.map(ideaLine).join('')}`:''}
  ${back('done',tr('Done'),ready,'tick',tr('Open again'))}</section>`;
 }
 function openDoc(r,text,cls){

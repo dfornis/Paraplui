@@ -253,7 +253,6 @@ const appRow=(r,choice,width,cls='')=>`<div class="s ${cls}" data-of="${esc(move
 function unfoldedRows(id,width){
  const rows=tasksOf(id),apps=byDate(db.filter(r=>(chosen(r)||going(r))&&home(r)===id));
  return `<div>${openTasks(rows).map(r=>taskLine(r,datedTrack(r,width))).join('')}</div>
- ${rows.filter(proposal).map(r=>`<div class="s idea">${ideaLine(r)}${datedTrack(r,width,'faint')}</div>`).join('')}
  <div class="s">${newTask(id)}${datedTrack({kind:'task'},width)}</div>
  ${revisions(find(id)).map(r=>`<div class="s" data-of="${esc(moveKey(r))}"><div class="line">${icon('article',13)}${act(esc(r.title),'home',id,'text grow')}</div>${datedTrack(r,width)}</div>`).join('')}
  ${apps.map(r=>appRow(r,statusChoice(r)+leaveOut(r),width,r.hidden||undecided(r)?'faint':'')).join('')}`;

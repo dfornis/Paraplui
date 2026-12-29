@@ -277,7 +277,6 @@ const actions={
  // The first press says half done, the second done, and one more opens the task again.
  tick:v=>{const r=find(v);return done(r)?change(v,{status:'todo'}):halfway(r)?changeWithUndo(v,{status:'done'},tr('Done: {0}',r.title)):changeWithUndo(v,{status:'half-done'},tr('Half done: {0}',r.title))},
  untick:v=>changeWithUndo(v,{status:'todo'},tr('Unticked: {0}',find(v).title)),
- keep:v=>change(v,{status:'todo'}),
  restore:v=>change(v,{removed:false}),
  remove:async v=>{
    await changeWithUndo(v,{removed:true},tr('Removed: {0}',find(v).title));

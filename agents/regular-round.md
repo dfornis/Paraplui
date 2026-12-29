@@ -8,7 +8,7 @@ For "what is new since last time", "check my plan" or a round once a month. Also
    - A date or a term that is there already is changed with `propose`, with the page where you saw it in `why`.
    - A date from last year becomes `confirmed` when this year's call is out.
 3. **What is new.** Follow `agents/searching.md` for the articles they are working on, with deadlines in the coming three to six months. Look also for the next edition of calls in the plan that they went to, applied for, or let pass. A call that they declined is worth a new look only if the time was what did not suit them. Add only what is not in the plan already, whatever its status. None is a fine result.
-4. **What moves in the articles.** If there is a manuscript and it has been changed since the last round, read it and compare with `status`. Follow `agents/manuscripts.md`. Add no tasks and do not tick any off. If some look done, say which in the summary. A suggestion of yours that is no longer needed can be removed with `"removed": true`.
+4. **What moves in the articles.** If there is a manuscript and it has been changed since the last round, read it and compare with `status`. Follow `agents/manuscripts.md`. Add no tasks and do not tick any off. If some look done, say which in the summary.
 5. **What waits.** Mention tasks with `waiting` that have been there for more than three weeks. Write no reminders to anyone unless they ask for a draft.
 6. **What only they know.** Ask at most five short questions, all in one message, and only about what the plan does not say:
    - An application that is `applied` and where `decision` has passed: how did it go?

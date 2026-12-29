@@ -36,6 +36,15 @@ def codes(records):
     return records
 
 
-CHANGES = {2: codes}
+def no_suggestions(records):
+    """3: a task is no longer suggested. Those that nobody had answered lie among the removed tasks, and can be restored there."""
+    for r in records:
+        if r["kind"] == "task" and r.get("status") == "suggested":
+            r["status"] = "todo"
+            r["removed"] = True
+    return records
+
+
+CHANGES = {2: codes, 3: no_suggestions}
 # Files in the folder of the plan that got another name.
 NAMES = {"dokument": "documents", "delning": "shared", "delning/lankar.json": "shared/links.json", "om-mig.md": "about-me.md"}

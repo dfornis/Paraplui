@@ -27,8 +27,8 @@ async function openNews(all=false){
  // The line in Plan stays until the list has been closed, so that nothing is lost on the way.
  showPanel(all?'30':'new','news');render();
 }
-// What the LLM found is decided on where it is told: an application, or a task that it suggests.
-const newsAnswer=r=>opp(r)?undecided(r)&&!passed(r)?quick(r):chosen(r)||closed(r)?statusChoice(r):'':proposal(r)?`<span class="answer">${act(tr('Keep'),'keep',r.id,'link')}${act(tr('Drop'),'remove',r.id,'link')}</span>`:'';
+// An application that the LLM found is decided on where it is told.
+const newsAnswer=r=>opp(r)?undecided(r)&&!passed(r)?quick(r):chosen(r)||closed(r)?statusChoice(r):'':'';
 const newsFields={title:tr('Name'),status:tr('Status'),stage:tr('Status'),description:tr('About the article'),notes:tr('Notes'),url:tr('Link'),opens:tr('Opens'),due:tr('Deadline'),decision:tr('Answer'),start:tr('Starts'),end:tr('Ends'),certainty:tr('Certainty'),journals:tr('Journals'),manuscript:tr('Current manuscript'),coauthors:tr('Co-authors'),removed:tr('Removed'),country:tr('Country')};
 // Dates are told in full, since they are what matters most. Of a text it is enough to know that it is another.
 const fieldName=(r,key)=>r.kind==='task'&&['due','month'].includes(key)?tr('Date'):opp(r)&&key==='notes'?tr('Terms'):opp(r)&&key==='description'?tr('About'):newsFields[key];
@@ -45,7 +45,7 @@ function newsPanel(){
    return `<div class="line"><span class="grow">${there?act(esc(r.title),'panel',n.id,'text'):`<span class="soft">${esc(n.title)}</span>`}${Object.entries(n.changed).map(c=>newsChange(n,c)).join('')}</span><small>${types[n.kind]}${there&&r.due?' · '+dueText(r):''}</small>${there?newsAnswer(r):''}</div>`;
  };
  // What waits for a decision comes first.
- const waits=n=>{const r=find(n.id);return r&&active(r)&&(opp(r)?undecided(r)&&!passed(r):proposal(r))?0:1};
+ const waits=n=>{const r=find(n.id);return r&&active(r)&&opp(r)&&undecided(r)&&!passed(r)?0:1};
  const part=(name,list)=>list.length?`<section><h3>${name}</h3>${list.map(row).join('')}</section>`:'';
  const told=example?[]:news,first=['article','conference','school','grant','task','resource'],added=told.filter(n=>n.added).sort((a,b)=>waits(a)-waits(b)||first.indexOf(a.kind)-first.indexOf(b.kind));
  return [`<h1>${tr('What the LLM has done')}</h1>`,`<p class="soft">${tr(month?'The last 30 days.':'Since you last looked.')}</p>${asksList()}${part(tr('Changed'),told.filter(n=>!n.added))}${part(tr('Added'),added)}${told.length||asking().length?'':empty(tr('Nothing yet.'))}`];
@@ -68,7 +68,7 @@ function asksOf(r){
  return found;
 }
 const dayFields=['opens','due','decision','start','end'],sureness={confirmed:tr('Confirmed'),awaited:tr('Not announced'),'check-terms':tr('Terms to check')};
-const taskStates={suggested:tr('suggestion'),todo:tr('Not done'),'half-done':tr('Half done'),done:tr('Finished')};
+const taskStates={todo:tr('Not done'),'half-done':tr('Half done'),done:tr('Finished')};
 // What a field says, in words. Texts are compared word by word instead.
 function saying(r,keys){
  const full=d=>pretty(d,{day:'numeric',month:'short',year:'numeric'});

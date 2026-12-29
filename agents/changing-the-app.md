@@ -39,7 +39,7 @@ It needs Python 3.9 or later and no packages. `python3 -m organizer.server --ope
 - Python 3.9 and plain JavaScript, with no packages and no build step.
 - The interface and the command line share the validation in `organizer/store.py`. No SQL elsewhere.
 - The server listens to 127.0.0.1 only. Keep the checks of host, origin and header. Open only documents that are in the plan, and never with shell commands built from text.
-- Shared pages are made in `web/share.js` and saved as files by `organizer/share.py`. Nothing is sent or published. Tasks, notes, co-authors and applications that are only being considered are in them only when the person has ticked that under Share. They never contain suggestions, notes on tasks, documents, rejections or hidden applications. A file is not encrypted. It lies in `my-plan/shared/`, and must work alone and without scripts.
+- Shared pages are made in `web/share.js` and saved as files by `organizer/share.py`. Nothing is sent or published. Tasks, notes, co-authors and applications that are only being considered are in them only when the person has ticked that under Share. They never contain proposed changes, notes on tasks, documents, rejections or hidden applications. A file is not encrypted. It lies in `my-plan/shared/`, and must work alone and without scripts.
 
 ## Tests
 

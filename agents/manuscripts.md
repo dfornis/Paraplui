@@ -24,4 +24,4 @@ If the article has a manuscript already, read both and say in a few sentences wh
 
 ## Tasks
 
-Only when the person asks what is left to do in a draft. Gaps that the manuscript itself points out, such as an empty section or a comment, then become tasks with the status `suggested`. Otherwise mention the most important ones in your answer and save nothing.
+If the person asks what is left to do in a draft, list the gaps that the manuscript itself points out in your answer, such as an empty section or a comment. Ask which of them should be tasks, and save only those.

@@ -123,7 +123,7 @@ const find=id=>db.find(r=>r.id===id);
 const active=r=>!r.removed;
 const of=k=>db.filter(r=>r.kind===k&&active(r));
 const opp=r=>['school','grant','conference'].includes(r.kind);
-const done=r=>active(r)&&r.status==='done',proposal=r=>active(r)&&r.status==='suggested',halfway=r=>r.status==='half-done';
+const done=r=>active(r)&&r.status==='done',halfway=r=>r.status==='half-done';
 const labels={undecided:tr('Undecided'),interested:tr('Interested'),'to-apply':tr('Will apply'),'to-attend':tr('Will attend'),applied:tr('Applied'),accepted:tr('Accepted'),granted:tr('Granted'),rejected:tr('Rejected'),declined:tr('No')};
 const label=r=>labels[r.status]||r.status||labels.undecided;
 const chosen=r=>opp(r)&&active(r)&&['to-apply','to-attend','applied','accepted','granted'].includes(r.status);
@@ -171,7 +171,7 @@ function afterText(t,here=''){
  if(!opp(a))return a.kind==='article'?tr('When {0} is accepted',paperName(a.id)):tr('When this is done: {0}',name);
  return a.id===here?tr(no?'If it is a no':'If it is a yes'):tr(no?'If it is a no: {0}':'If it is a yes: {0}',name);
 }
-const unready=rows=>rows.filter(r=>active(r)&&!done(r)&&!proposal(r));
+const unready=rows=>rows.filter(r=>active(r)&&!done(r));
 const openTasks=rows=>unready(rows).filter(r=>!sleeping(r)),laterTasks=rows=>unready(rows).filter(sleeping);
 const appsOf=id=>byDate(db.filter(r=>chosen(r)&&home(r)===id));
 const paperName=id=>id==='common'?common.title:(find(id)?.title||'').split(/:| \/ /)[0];

@@ -56,7 +56,7 @@ class CliTests(unittest.TestCase):
     def test_record_from_a_file(self):
         with TemporaryDirectory() as folder:
             file = Path(folder) / "ändring.json"
-            file.write_text(json.dumps({"kind": "task", "title": "Läs “utkastet”", "status": "suggested"}), encoding="utf-8")
+            file.write_text(json.dumps({"kind": "task", "title": "Läs “utkastet”", "status": "half-done"}), encoding="utf-8")
             with redirect_stdout(StringIO()) as out:
                 cli.main(["save", f"@{file}"])
         self.assertEqual(json.loads(out.getvalue())["title"], "Läs “utkastet”")

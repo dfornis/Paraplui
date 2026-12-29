@@ -12,7 +12,6 @@ run(`today=()=>'${day(0)}';db=${JSON.stringify([
  {id:'z',kind:'article',title:'Borttagen artikel',removed:true},
  {id:'t1',kind:'task',title:'Rita tabellen <b>',status:'todo',due:day(9),articles:['p'],position:1},
  {id:'t2',kind:'task',title:'Sedan detta',status:'todo',articles:['p'],position:2},
- {id:'t3',kind:'task',title:'Importerat förslag',status:'suggested',due:day(5),articles:['q']},
  {id:'t4',kind:'task',title:'Boka tåg',status:'todo',articles:[],related:['c']},
  {id:'t5',kind:'task',title:'Resebudget',status:'todo',articles:[]},
  {id:'c',kind:'conference',title:'Uppsala',status:'to-apply',due:day(20),start:day(100),end:day(103),articles:['p','q']},
@@ -102,7 +101,7 @@ html=run("pageId='p';paperPage()");
 for(const key of ['title','status','description','notes'])has(html,`data-field="${key}"`);
 has(html,'Sedan detta','Manus','Uppsala');
 assert.doesNotMatch(html,/class="sortable task s"/);
-has(run("pageId='q';paperPage()"),'Behåll','Ta bort');
+lacks(run("pageId='q';paperPage()"),'Förslag');
 has(run('commonPage()'),'Resebudget','Gemensam mapp');
 has(run("appPanel(find('c')).join('')"),'Uppsalabidraget','Boka tåg','data-field="start"','data-field="description"');
 has(run("appPanel(find('s')).join('')"),'Osäkert: Preliminärt');
@@ -152,8 +151,8 @@ html=run('planPage()');has(html,'Hos Testbladet','<em>sedan ');assert.equal(html
 run("find('t2').since=addDays(-3);find('p').journals[0].date=addDays(-2)");lacks(run('planPage()'),'<em>');
 run("delete find('t2').waiting;delete find('t2').since;delete find('p').journals");
 // What the LLM found can be decided on in the list that tells of it
-run("news=['s','t3','c'].map(id=>({id,kind:find(id).kind,title:find(id).title,added:true,changed:{}}));panelId='news|new'");
-has(run('newsPanel()[1]'),'data-value="s|to-apply"','data-act="keep" data-value="t3"','data-set="status" data-id="c"');run("panelId='';news=[]");
+run("news=['s','c'].map(id=>({id,kind:find(id).kind,title:find(id).title,added:true,changed:{}}));panelId='news|new'");
+has(run('newsPanel()[1]'),'data-value="s|to-apply"','data-set="status" data-id="c"');run("panelId='';news=[]");
 run('still=html=>html');
 // What the LLM proposes is shown before and after, and answered field by field
 run("find('p').proposed={status:{value:'Fullt manus, diskussionen klar',why:'Avsnitt 5 är skrivet.'}};find('t1').proposed={due:{value:'2027-03-31',why:'Du skrev mars.'},month:{value:true,why:'Du skrev mars.'}};find('c').proposed={start:{value:addDays(90),why:'Flyttad'},end:{value:addDays(92),why:'Flyttad'},notes:{value:'Nytt <b>',why:'Ny sida'}}");
@@ -226,7 +225,6 @@ has(run('logo()'),'data-act="weather"','Ta fram solen','class="rain"','class="su
 run("var drawPanel=()=>{};find('p').coauthors='Maja Lind';includePiece('p','tasks',true);includePiece('p','notes',true);includePiece('p','coauthors',true);includePiece('p','applications',false)");
 html=run("shareBody('p')");has(html,'Rita tabellen','Privat tanke','Maja Lind','class="dot"');lacks(html,'Uppsala','Nejkonferensen','Resebudget');
 lacks(run("shareBody('plan')"),'Rita tabellen','Privat tanke','Maja Lind');
-for(const r of JSON.parse(run("JSON.stringify(db.filter(r=>r.kind==='task'&&proposal(r)))")))lacks(html,r.title);
 has(run("sharePanel('p').join('')"),'data-piece="notes" data-id="p" checked','data-piece="applications" data-id="p" >');
 run("included={};delete find('p').coauthors");
 // An idea with a long text: everything in the window over the timeline and on its own page

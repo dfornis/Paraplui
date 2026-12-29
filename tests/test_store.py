@@ -380,7 +380,7 @@ class PlanFolderTest(unittest.TestCase):
     def test_older_plan_is_brought_along_with_a_backup(self):
         store.save({"kind": "article", "title": "Prisstudie", "status": "Utkast"})
         rename = lambda records: [{**r, "status": r["status"].upper()} for r in records]
-        with patch.object(store, "LAYOUT", 3), patch.object(store, "CHANGES", {3: rename}):
+        with patch.object(store, "LAYOUT", 4), patch.object(store, "CHANGES", {4: rename}):
             self.assertEqual(store.bring_up_to_date(), 1)
             self.assertEqual(store.state()[0]["status"], "UTKAST")
             self.assertEqual(store.bring_up_to_date(), 0)
@@ -389,11 +389,23 @@ class PlanFolderTest(unittest.TestCase):
         with patch.dict(os.environ, PHD_DB=str(copies[0])):
             self.assertEqual(store.state()[0]["status"], "Utkast")
 
+    def test_suggested_tasks_lie_among_the_removed(self):
+        store.save({"kind": "article", "title": "Prisstudie"})
+        with patch.object(store, "TASK", ("suggested", *store.TASK)):
+            store.save({"kind": "task", "title": "Förslag", "status": "suggested"})
+        store.save({"kind": "task", "title": "Egen", "status": "half-done"})
+        self.layout(2)
+        self.assertEqual(store.bring_up_to_date(), 1)
+        tasks = {r["title"]: (r["status"], bool(r.get("removed"))) for r in store.state() if r["kind"] == "task"}
+        self.assertEqual(tasks, {"Förslag": ("todo", True), "Egen": ("half-done", False)})
+        with self.assertRaises(ValueError):
+            store.save({"kind": "task", "title": "Nytt", "status": "suggested"})
+
     def test_failed_change_leaves_the_plan_as_it_was(self):
         store.save({"kind": "article", "title": "Prisstudie"})
         before = store.state()
         broken = lambda records: [{**r, "title": ""} for r in records]
-        with patch.object(store, "LAYOUT", 3), patch.object(store, "CHANGES", {3: broken}):
+        with patch.object(store, "LAYOUT", 4), patch.object(store, "CHANGES", {4: broken}):
             with self.assertRaises(ValueError):
                 store.bring_up_to_date()
         self.assertEqual(store.state(), before)

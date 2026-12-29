@@ -107,12 +107,12 @@ nav{display:flex;gap:18px}.nav{padding:12px 0;font-size:var(--text);color:#47433
 .board .s>.line,.board .s>form.line{border-color:transparent}.board .s.task>.line{margin:0;width:var(--names);padding-left:4px}.board .s>.more{padding-left:40px}.board .unfold>div:not(:empty)::after{content:'';display:block;position:sticky;left:0;width:var(--names);height:10px;background:var(--white)}.board .s.pinned>.line{padding-left:22px;width:var(--names)}.board .s.pinned.task>.line{padding-left:22px}.board .date{font-size:var(--small);color:var(--soft);top:50%;transform:translateY(-50%);padding:0 3px;background:var(--paper);white-space:nowrap}.board input{text-overflow:ellipsis}.board h3 .possible{padding:0;font-size:inherit;color:inherit}
 .below{padding:12px 22px 0}.below .fold{margin-top:6px}.below .fold .line{max-width:640px}
 .plain summary{list-style:none;cursor:pointer}.plain summary::-webkit-details-marker{display:none}.bar :is(.link,summary){font-size:var(--text)}
-.idea .mark{color:var(--soft);margin-left:8px}.tools{position:absolute;right:8px;top:0;bottom:0;display:flex;align-items:center;gap:2px;padding-left:8px;background:var(--white)}.tools .grip{opacity:1;height:18px}
-.board .idea>.line{padding-left:40px}.answer{display:inline-flex;gap:8px}.board .unfold .s>.line{min-height:24px}.board .s>.t{min-height:24px}
+.tools{position:absolute;right:8px;top:0;bottom:0;display:flex;align-items:center;gap:2px;padding-left:8px;background:var(--white)}.tools .grip{opacity:1;height:18px}
+.answer{display:inline-flex;gap:8px}.board .unfold .s>.line{min-height:24px}.board .s>.t{min-height:24px}
 @media(hover:hover) and (min-width:761px){
  .board .s>.line:has(.answers){padding-right:76px}.board .s .answers{position:absolute;right:8px}.board .s:is(:hover,:focus-within) .answers{background:var(--white)}
  .tools,.board .task>.line>:is(.mini,.when){opacity:0;transition:opacity .15s}
- .item>.r:is(:hover,:focus-within) .tools,.board .task:is(:hover,:focus-within)>.line>:is(.mini,.when){opacity:1}.board .idea .answer{position:absolute;right:8px;top:0;bottom:0;align-items:center;padding-left:10px;background:var(--white);opacity:0}.board .idea:is(:hover,:focus-within) .answer{opacity:1}
+ .item>.r:is(:hover,:focus-within) .tools,.board .task:is(:hover,:focus-within)>.line>:is(.mini,.when){opacity:1}
  .board .item>.r .chevron,.strip:not(.moved) .shift>*{opacity:0;transition:opacity .15s}
  .board .item:is(:hover,.unfolded)>.r .chevron,.board .chevron:focus-visible,.strip:hover .shift>*,.strip .shift:focus-within>*{opacity:1}
 }
@@ -222,7 +222,7 @@ dialog{background:var(--paper);color:var(--ink);border:0;padding:0;box-shadow:0 
  .window.window.window,.window#sheet{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border-radius:0}.sheetbar{padding:12px 10px 4px 14px}.whole-page{padding:0 14px 24px}
  .board::after,.lines{display:none}.strip>div{width:var(--w)}.board{--names:calc(100vw - 28px)}.board .r,.board .s{grid-template-columns:var(--w)}.board .r>.t,.board .s>.t{grid-column:1}.board .r>:first-child,.board .s>:not(.t),.board h3{width:var(--names);padding-left:12px}.board .r>.what{padding:8px 34px 2px 12px}.lanes>:not(.lines) .t :is(.m,.now){display:block}.board .chevron{left:auto;right:0;width:34px;place-items:center}.board .item .unfold{padding-left:0}.board .s.task>.line{padding-left:0}.board .s.pinned{padding-left:0}.board .s.pinned>.line{padding-left:12px;width:var(--names)}.board .shift{display:none}.board .head>.t{grid-row:1}.below{padding:0 12px}
  .board .s>.key.hint{grid-column:1;grid-row:auto;left:0;width:var(--names);padding:8px 12px 0}
- .shared .key{padding:0 12px}.dates{grid-template-columns:repeat(2,minmax(0,1fr))}.board .s.task>.t{display:none}.board .idea>.line{padding-left:12px}.two{grid-template-columns:minmax(0,1fr)}
+ .shared .key{padding:0 12px}.dates{grid-template-columns:repeat(2,minmax(0,1fr))}.board .s.task>.t{display:none}.two{grid-template-columns:minmax(0,1fr)}
  .a{grid-template-columns:64px minmax(0,1fr);padding:4px 0}.a>*{grid-column:2}.a>time{grid-column:1}.a>.t{grid-column:1/-1;min-height:18px}.a.head>span{display:none}.answers{justify-content:flex-start;margin-left:-6px}.decision{justify-self:start}
 .past{opacity:1}
  .grip,.quiet,.pick .mini{opacity:1}
