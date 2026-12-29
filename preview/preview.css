@@ -1,3 +1,8 @@
+/* The banner of the website, as it looks there. It scrolls away, and the bar of the app stays. */
+#site{font:300 15px/1.5 Roboto,sans-serif;letter-spacing:.16px;background:var(--paper)}
+#site>div{max-width:calc(1080px + 2*var(--pad));margin:auto;padding:8px var(--pad);display:flex;flex-wrap:wrap;align-items:center;min-height:56px}
+#site .who{font-size:20px;letter-spacing:0;margin-right:auto}#site nav{display:flex;gap:16px}#site nav a{padding:8px 0}#site nav a:hover,#site .on{font-weight:400}
+#site button{display:none}
 /* The line that tells that this is a preview. */
 #about{background:var(--apply);color:#fff}
 #about>div{max-width:calc(1080px + 2*var(--pad));margin:auto;padding:8px var(--pad);display:flex;align-items:center;gap:8px 20px}
@@ -8,6 +13,9 @@
 
 /* On a phone the text is larger, and there is more to press on. The timeline keeps its size, since the names there are given room by it. */
 @media(max-width:760px){
+ #site button{display:grid;gap:5px;padding:10px 0 10px 14px}#site button i{width:22px;height:2px;background:var(--ink);transition:transform .2s,opacity .2s}
+ #site [aria-expanded=true] i:nth-child(1){transform:translateY(7px) rotate(45deg)}#site [aria-expanded=true] i:nth-child(2){opacity:0}#site [aria-expanded=true] i:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+ #site nav{display:none;flex-basis:100%;flex-direction:column;gap:0;text-align:right}#site [aria-expanded=true]+nav{display:flex}
  #about b{display:block}#about .saves{display:none}
  :root{--small:12px;--text:14px;--head:15px;--big:20px}.t{--small:11px}
  .nav{font-size:13px;padding:14px 0}nav{gap:14px}.topinner{gap:12px;min-height:46px}.logo{margin-right:-7px}

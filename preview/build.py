@@ -21,7 +21,12 @@ HEAD = f"""<title>{TITLE}</title>
 <meta property="og:title" content="{TITLE}">
 <meta property="og:description" content="{ABOUT}">
 <meta property="og:image" content="{ADDRESS}card.png">
-<meta name="twitter:card" content="summary_large_image">"""
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,400&display=swap">"""
+# The banner of the website that the preview is a part of, with the same links. It has to follow https://dfornis.github.io by hand.
+SITE = """<header id="site"><div><a class="who" href="/">David Fornborg</a>
+<button type="button" aria-expanded="false" aria-controls="sitemenu" aria-label="Menu"><i></i><i></i><i></i></button>
+<nav id="sitemenu" aria-label="Website"><a href="/">About</a><a href="/publications/">Publications</a><a href="/projects/" class="on">Projects</a><a href="/blog/">Blog</a></nav></div></header>"""
 
 
 def put(page, old, new):
@@ -39,7 +44,7 @@ def main():
     page = (OUT / "index.html").read_text(encoding="utf-8")
     page = put(page, "<title>Paraplui</title>", HEAD)
     page = put(page, '<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="preview.css">')
-    page = put(page, '<div id="topbar"></div>', '<div id="about"></div>\n<div id="topbar"></div>')
+    page = put(page, '<div id="topbar"></div>', SITE + '\n<div id="about"></div>\n<div id="topbar"></div>')
     page = put(page, '<script src="start.js"></script>', '<script src="preview.js"></script>\n<script src="start.js"></script>')
     (OUT / "index.html").write_text(page, encoding="utf-8")
     print(f"Done: {OUT.relative_to(APP)}")
