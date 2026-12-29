@@ -20,13 +20,13 @@
 ## Why I made it
 I developed Paraplui to help  keep track of the conferences and grants that are relevant to my articles and research. Instead of keeping grants in my long term-memory, i.e., browser tabs and disparate calendar events, Paraplui collects all of them in one place, with dates for deadlines, responses and attendance.
 
-It also helps with finding conferences, summer schools and grants relevant to your research, with custom agent instructions. You provide as much information as you are comfortable with and the LLM agent of your choice finds events and updates Paraplui directly. 
+It also helps with finding conferences, summer schools and grants relevant to your research, with custom agent instructions. You provide as much information as you are comfortable with and an LLM agent of your choice finds events and updates Paraplui directly. 
 
 ## How it works
 
 Everything is organized around your articles. Each article has a row on the timeline with its tasks, deadlines and journals. When you decide to apply for a conference or a grant, you choose which article you are applying with, and the dates are added to that row.
 
-Tasks that are not connect to an article, such as teaching or a mid-term review, can be listed below the articles.
+Tasks that are not  related to an article, such as teaching or a mid-term review, can be listed below the articles.
 
 ## Features
 
