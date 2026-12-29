@@ -17,6 +17,9 @@
  .link,.possible,.title,.answers button{padding-block:5px}
  .line{min-height:38px}
  .board .tools{display:none}.board .sortable>.r>.what{padding-right:40px}.grip{visibility:hidden}
+ /* How far an article has come is told when it is unfolded. */
+ .board .what>small:not(.loose){max-height:0;margin-top:0;opacity:0;overflow:hidden;visibility:hidden;transition:max-height .32s,margin-top .32s,opacity .2s,visibility .32s}
+ .board .unfolded>.r>.what>small:not(.loose){max-height:60px;margin-top:2px;opacity:1;visibility:visible}
  input[type=checkbox]{width:16px;height:16px}.pickers label,.pieces label,.choice label{padding-block:4px}
 }
 @media(max-width:374px){.brand{font-size:0}nav{gap:12px}}

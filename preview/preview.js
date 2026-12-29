@@ -24,3 +24,6 @@ actions.file=async id=>{
  link.href=url;link.download=shareTitle(id)+'.html';link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+// On a phone, what an article waits for is told among its tasks only.
+const waitsUnder=waitLine;
+waitLine=id=>!sharing&&matchMedia('(max-width:760px)').matches?'':waitsUnder(id);
