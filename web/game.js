@@ -71,6 +71,9 @@ const ride=(()=>{
    canvas.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')leave()});
    document.addEventListener('pointerdown',e=>{if(e.target!==canvas)leave()});
    canvas.addEventListener('pointerdown',e=>{if(e.button===0&&(playing||touches(e))){byKeys=false;looked=at(e);press()}});
+   // A phone takes a finger that is held down for a wish to mark something.
+   canvas.addEventListener('touchstart',e=>{if(playing&&e.cancelable)e.preventDefault()},{passive:false});
+   canvas.addEventListener('contextmenu',e=>{if(playing)e.preventDefault()});
    for(const name of ['pointerup','pointercancel'])document.addEventListener(name,()=>{held=false});
    // The page may be drawn anew in the middle of a ride. Then the focus is only gone for a moment.
    canvas.addEventListener('blur',()=>setTimeout(()=>{if(byKeys&&document.activeElement!==canvas)leave()}));
