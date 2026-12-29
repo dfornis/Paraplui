@@ -17,22 +17,26 @@
   <img src="docs/plan.png" width="840" alt="The timeline in Paraplui, with articles, tasks, deadlines and conferences">
 </p>
 
+## Why I made it
+I developed Paraplui to help  keep track of the conferences and grants that are relevant to my articles and research. Instead of keeping grants in my long term-memory, i.e., browser tabs and disparate calendar events, Paraplui collects all of them in one place, with dates for deadlines, responses and attendance.
+
+It also helps with finding conferences, summer schools and grants relevant to your research, with custom agent instructions. You provide as much information as you are comfortable with and the LLM agent of your choice finds events and updates Paraplui directly. 
+
 ## How it works
 
 Everything is organized around your articles. Each article has a row on the timeline with its tasks, deadlines and journals. When you decide to apply for a conference or a grant, you choose which article you are applying with, and the dates are added to that row.
 
-What does not belong to an article, such as teaching or a mid-term review, is listed below the articles.
+Tasks that are not connect to an article, such as teaching or a mid-term review, can be listed below the articles.
 
 ## Features
 
 - One timeline for articles, tasks, deadlines, conferences, summer schools and grants
 - Conference and grant search with Claude Code, Codex or Antigravity
-- Suggested changes are shown before and after, and you approve them one by one
-- Tasks that wait until an application is accepted, such as booking a trip
+- Conditional tasks that can wait until an application is accepted, such as booking a trip
 - A page for each article, with tasks, notes, co-authors, journals and documents
-- A read-only version to send to your supervisor
-- Deadlines in Apple Calendar (optional)
-- No account. Your plan is stored on your computer.
+- A read-only exported version of all your plans or individual articles to send to your supervisor or collaborators
+- Sync with Apple Calendar (optional)
+- No account. Your plan is stored offline on your computer.
 
 <table>
   <tr>
