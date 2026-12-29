@@ -7,6 +7,7 @@
 | `agents/` | Instructions for work on the plan |
 | `mac/` | The window and the calendar. `mac/build.sh` is needed only when something here changes |
 | `release/` | `release/build.sh` makes the files to download, with Python included, in `dist/`. `.github/workflows/release.yml` does it on GitHub when a tag such as `v1.0.1` is pushed, and puts them under Releases |
+| `preview/` | The preview on the web: the interface as it is, opened on the example plan, with a line that says so and a few rules for phones. `python3 preview/build.py` makes it in `dist/preview`, and `.github/workflows/preview.yml` puts it on the web when `web/` changes on `main` |
 | `tests/` | Tests |
 
 ## Run it from the code
