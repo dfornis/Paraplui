@@ -25,14 +25,18 @@ DATES = ("opens", "due", "decision", "start", "end")
 TEXT = set(DATES) | {
     "id", "kind", "title", "status", "priority", "description", "next", "strategy",
     "notes", "country", "certainty", "url", "summary", "root", "path", "manuscript",
-    "question", "stage", "paper", "series", "coauthors", "discuss", "since",
+    "question", "stage", "paper", "series", "coauthors", "discuss", "since", "after", "outcome",
 }
 FIELDS = TEXT | {"version", "articles", "related", "shared", "position", "overview", "hidden", "pinned", "removed",
-                 "journals", "month", "waiting", "onpage"}
+                 "journals", "month", "waiting", "deadline", "onpage", "proposed"}
+# What the LLM can suggest another value for. The person approves each one in the app.
+PROPOSABLE = {"title", "status", "stage", "description", "notes", "coauthors", "journals", "url", "country", "certainty",
+              "month", *DATES}
 STAGES = ("idea", "in-progress", "with-journal", "accepted", "published")
 JOURNAL = ("considered", "submitted", "revision", "accepted", "published", "rejected")
 TASK = ("suggested", "todo", "half-done", "done")
 APPLICATION = ("undecided", "interested", "to-apply", "to-attend", "applied", "accepted", "granted", "rejected", "declined")
+OPPORTUNITIES = ("conference", "grant", "school")
 COMMON = "common"
 
 
@@ -135,7 +139,7 @@ def news(after=0, since="", actor=AGENT):
             continue
         entry = found.setdefault(key, {"id": key, "kind": record["kind"], "added": before is None, "changed": {}})
         entry.update(title=record["title"], recorded=stamp.replace(" ", "T") + "Z", by="llm" if who == AGENT else "person")
-        for field in (record.keys() | (before or {}).keys()) - {"id", "kind", "version", "position"}:
+        for field in (record.keys() | (before or {}).keys()) - {"id", "kind", "version", "position", "proposed"}:
             old, new = (before or {}).get(field) or "", record.get(field) or ""
             if old != new:
                 first = entry["changed"].get(field, [old])[0]
@@ -175,17 +179,29 @@ def _validate(item, kinds):
             raise Problem("Invalid text in {0}.", field)
     if item.get("kind") not in KINDS or not item.get("title", "").strip():
         raise Problem("The record needs a valid kind and a title.")
-    for field in ("shared", "hidden", "pinned", "removed", "overview", "month", "waiting", "onpage"):
+    for field in ("shared", "hidden", "pinned", "removed", "overview", "month", "waiting", "deadline", "onpage"):
         if field in item and not isinstance(item[field], bool):
             raise Problem("{0} must be true or false.", field)
     if item.get("stage") and (item["kind"] != "article" or item["stage"] not in STAGES):
         raise Problem("Choose a stage: {0}.", ", ".join(STAGES))
-    for field, kind in (("month", "task"), ("waiting", "task"), ("since", "task"), ("onpage", "article"), ("coauthors", "article"), ("discuss", "article")):
+    for field, kind in (("month", "task"), ("waiting", "task"), ("deadline", "task"), ("since", "task"), ("after", "task"), ("outcome", "task"), ("onpage", "article"), ("coauthors", "article"), ("discuss", "article")):
         if item.get(field) and item["kind"] != kind:
             raise Problem("{0} belongs to another kind of record.", field)
     # The one row in the plan where a task or application is placed.
     if item.get("paper") and item["paper"] != COMMON and kinds.get(item["paper"]) != "article":
         raise Problem("Choose an article that exists, or common.")
+    # A task can wait for how an application goes, or for an article or another task to be ready.
+    if item.get("after"):
+        kind = kinds.get(item["after"])
+        if item["after"] == item["id"] or kind not in (*OPPORTUNITIES, "article", "task"):
+            raise Problem("A task can wait for an application, an article or another task that exists.")
+        if item.get("outcome", "") not in ("", "yes", "no") or (item.get("outcome") == "no" and kind not in OPPORTUNITIES):
+            raise Problem("The outcome is yes, or no for an application.")
+    if "proposed" in item:
+        waiting = item["proposed"]
+        if (not isinstance(waiting, dict) or waiting.keys() - PROPOSABLE
+                or not all(isinstance(v, dict) and v.keys() == {"value", "why"} and isinstance(v["why"], str) for v in waiting.values())):
+            raise Problem("Propose changes with the command propose.")
     if "position" in item:
         pos = item["position"]
         if (item["kind"] not in ("task", "article") or type(pos) not in (int, float)
@@ -198,9 +214,10 @@ def _validate(item, kinds):
             raise Problem("The manuscript has to be a document that exists.")
     for field in (*DATES, "since"):
         _check_date(item.get(field), field)
-    for start, end in (("start", "end"), ("opens", "due")):
-        if item.get(start) and item.get(end) and item[start] > item[end]:
-            raise Problem("The date {0} cannot be after {1}.", start, end)
+    if item.get("start") and item.get("end") and item["start"] > item["end"]:
+        raise Problem("The start cannot be after the end.")
+    if item.get("opens") and item.get("due") and item["opens"] > item["due"]:
+        raise Problem("Applications cannot open after the deadline.")
     for field in ("articles", "related"):
         ids = item[field]
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
@@ -299,6 +316,12 @@ def _prepare(record, current):
     status = record.get("status")
     if allowed and status and status not in allowed and status != current.get(key, {}).get("status"):
         raise Problem("Choose a status: {0}.", ", ".join(allowed))
+    if not item.get("after"):
+        item.pop("outcome", None)
+    # A proposal is settled when the plan says the same, whoever wrote it.
+    waiting = {k: v for k, v in item.pop("proposed", {}).items() if (item.get(k) or "") != (v["value"] or "")}
+    if waiting:
+        item["proposed"] = waiting
     return item
 
 
@@ -350,6 +373,53 @@ def preview(record):
 def save(record, actor="web"):
     with _db(write=True) as db:
         item = _prepare(record, _all(db))
+        _append(db, item, actor)
+        return item
+
+
+def _refused(db, key):
+    """What the person has said no to: the field and the value that was proposed."""
+    found, before = [], {}
+    for actor, body in db.execute("SELECT actor, body FROM revisions WHERE id=? ORDER BY version", (key,)):
+        item = json.loads(body)
+        now = item.get("proposed", {})
+        for field, entry in before.items():
+            if actor == "web" and field not in now and (item.get(field) or "") != (entry["value"] or ""):
+                found.append((field, entry["value"]))
+        found = [(f, v) for f, v in found if now.get(f, {}).get("value") != v]
+        before = now
+    return found
+
+
+def propose(record, actor=AGENT, force=False):
+    """Suggest other values for what the plan says already. Nothing else changes before the person approves."""
+    if not isinstance(record, dict):
+        raise Problem("Give a record as a JSON object.")
+    values = {k: v for k, v in record.items() if k not in ("id", "version", "kind", "why")}
+    why = record.get("why", "")
+    if not values or values.keys() - PROPOSABLE:
+        raise Problem("Changes can be proposed to: {0}.", ", ".join(sorted(PROPOSABLE)))
+    if not isinstance(why, str) or not why.strip():
+        raise Problem("Say why in one sentence, in why.")
+    with _db(write=True) as db:
+        current = _all(db)
+        previous = current.get(record.get("id"))
+        if not previous:
+            raise Conflict("The record no longer exists. Read the list again.")
+        # A day in place of a month.
+        if previous.get("month") and "due" in values:
+            values.setdefault("month", False)
+        # It has to be possible to save as it stands.
+        checked = _prepare({"id": record["id"], "version": record.get("version"), **values}, current)
+        entries = {k: {"value": checked.get(k, v), "why": why.strip()} for k, v in values.items()
+                   if (previous.get(k) or "") != (checked.get(k, v) or "")}
+        if not entries:
+            raise Problem("The plan says that already.")
+        refused = [k for k, v in _refused(db, record["id"]) if k in entries and entries[k]["value"] == v]
+        if refused and not force:
+            raise Problem("The person has said no to this already: {0}. Use --force only if something new speaks for it.", ", ".join(refused))
+        item = {**previous, "version": previous["version"] + 1, "proposed": {**previous.get("proposed", {}), **entries}}
+        _validate(item, {k: v["kind"] for k, v in current.items()})
         _append(db, item, actor)
         return item
 

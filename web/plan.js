@@ -24,8 +24,10 @@ function monthNames(x,from,to,step=1){
  return monthLines(from,to).filter((d,i)=>i%step===0&&x(d)<96).map(d=>`<span class="lab" style="left:calc(${x(d)}% + 3px)">${pretty(d,{month:'short'})}${d.slice(5,7)==='01'?`<span class="year"> ${d.slice(0,4)}</span>`:''}</span>`).join('');
 }
 // While sharing is true the page for others is drawn: the same rows without reproach.
-// Place the applications of one row in as few lanes as their labels allow. The first three named tasks are written out too, the others are dots.
+// Place the applications of one row in as few lanes as their labels allow. Tasks are written out too, until the row has six lanes. After that a task without room is a dot, but never a deadline.
 // What has no date at all is told under the title of the article instead, where it cannot be taken for a part of another line.
+// A revision has the id of its article, and is known by its title.
+const moveKey=r=>r.kind==='journal'?r.title:r.id;
 const dateless=r=>!r.due&&!r.decision&&!r.start;
 const goneText=r=>missed(r)?tr('closed {0}',pretty(r.due)):tr('answer {0}',pretty(r.decision));
 function track(apps,tasks,width,named=[]){
@@ -39,24 +41,28 @@ function track(apps,tasks,width,named=[]){
    const seen=[r.due,r.decision,r.start].filter(d=>inside(d)&&(!tardy||d>=today())).sort(),running=r.start&&r.start<to&&(r.end||r.start)>=from;
    const undated=tardy&&!seen.length&&!running;
    if(!seen.length&&!running&&!undated)continue;
-   const whole=task?r.title:eventName(r),when=tardy?', '+(task?dueText(own):goneText(r)):'',room=30-when.length,name=named.indexOf(own)>2&&!own.month?'':(whole.length>room?whole.slice(0,room-2).trim()+'…':whole)+when,w=name.length*6+(name?12:0);
+   const whole=task?r.title:eventName(r),when=tardy?', '+(task?dueText(own):goneText(r)):'',room=30-when.length,full=(whole.length>room?whole.slice(0,room-2).trim()+'…':whole)+when;
    const s=running?Math.max(0,px(r.start)):null,e=running?Math.min(width,Math.max(s+6,px(r.end||r.start))):null;
    const first=seen.length?px(seen[0]):s??start,before=seen.filter(d=>d!==r.start).map(px).at(-1)??-99;
-   let left;
-   if(undated)left=start+4;
-   else if(running&&s-w>before+8&&s-w>=0)left=s-w;
-   else{left=(running?e:before)+7;if(left+w>width)left=Math.max(0,(running?s:first)-w-4)}
-   const lo=Math.min(first,left,s??first)-6,hi=Math.max(before,left+w,e??0)+4;
-   let n=lanes.findIndex(used=>used.every(([a,b])=>hi<a||lo>b));
+   let left,w,lo,hi,n,name;
+   for(name of task&&!own.month&&!own.deadline&&!undated?[full,'']:[full]){
+     w=name.length*6+(name?12:0);
+     if(undated)left=start+4;
+     else if(running&&s-w>before+8&&s-w>=0)left=s-w;
+     else{left=(running?e:before)+7;if(left+w>width)left=Math.max(0,(running?s:first)-w-4)}
+     lo=Math.min(first,left,s??first)-6;hi=Math.max(before,left+w,e??0)+4;
+     n=lanes.findIndex(used=>used.every(([a,b])=>hi<a||lo>b));
+     if(n>=0||lanes.length<6)break;
+   }
    if(n<0)n=lanes.push([])-1;
    lanes[n].push([lo,hi]);
    const at=d=>`left:${x(d)}%`,tip=task?r.title+', '+dueText(own):[r.title,label(r),r.opens&&tr('opens {0}',pretty(r.opens)),r.due&&tr('deadline {0}',pretty(r.due)),r.decision&&tr('answer {0}',pretty(r.decision)),span(r),!sharing&&clashes(r).length&&tr('overlaps with {0}',clashes(r).map(eventName).join(', '))].filter(Boolean).join(' · ');
    const marks=[...seen.filter(d=>d!==r.start).flatMap(d=>[px(d)-6,px(d)+6]),...(running?[s-2,e+2]:[])];
    const ends=[...seen,...(running?[r.start<from?from:r.start]:[])].sort();
-   html+=`<button type="button" class="app${task?'':' '+r.kind}${undecided(r)?' faint':''}" data-act="${task?'home':'panel'}" data-value="${esc(task?home(r):r.id)}" title="${esc(tip)}" aria-label="${esc(tip)}" style="--n:${n}"${name?` data-at="${[n,left,w,...marks].map(Math.round).join()}"`:''}>
+   html+=`<button type="button" class="app${task?'':' '+r.kind}${undecided(r)?' faint':''}" data-of="${esc(moveKey(own))}" data-act="${task?'home':'panel'}" data-value="${esc(task?home(r):r.id)}" title="${esc(tip)}" aria-label="${esc(tip)}" style="--n:${n}"${name?` data-at="${[n,left,w,...marks].map(Math.round).join()}"`:''}>
    ${ends.length>1?`<i class="ln" style="${at(ends[0])};width:${x(ends.at(-1))-x(ends[0])}%"></i>`:''}
    ${r.opens&&r.due&&r.due>=from&&r.opens<to?`<i class="open" style="left:${Math.max(0,x(r.opens))}%;width:${Math.min(100,x(r.due))-Math.max(0,x(r.opens))}%"></i>`:''}
-   ${inside(r.due)?`<i class="${task?'dot':'due'}" style="${at(r.due)}"></i>`:''}${inside(r.decision)?`<i class="ans" style="${at(r.decision)}"></i>`:''}
+   ${inside(r.due)?`<i class="${task&&!r.deadline?'dot':'due'}" style="${at(r.due)}"></i>`:''}${inside(r.decision)?`<i class="ans" style="${at(r.decision)}"></i>`:''}
    ${running?`<i class="${task?'mon':'ev'} ${!task&&!sharing&&!over(r)&&clashes(r).length?'clash':''}" style="left:${Math.max(0,x(r.start))}%;width:${Math.min(100,x(r.end||r.start))-Math.max(0,x(r.start))}%"></i>`:''}
    ${name?`<span class="name ${tardy?'late':''}" style="left:${100*left/width}%">${esc(name)}</span>`:''}</button>`;
  }
@@ -106,7 +112,7 @@ function trackWidth(){
 const check=r=>act(done(r)?icon('check',13):'','tick',r.id,'check '+(r.waiting&&!halfway(r)&&!done(r)?'turn ':'')+(halfway(r)?'half':done(r)?'full':''),tr(done(r)?'Open again: {0}':halfway(r)?'Done: {0}':'Half done: {0}',r.title)+(halfway(r)?' · '+tr('right-click to untick'):''));
 const late=d=>d&&d<today()?'late':'';
 /* What the plan shows besides the articles is chosen in the settings. */
-const parts=[['calls',tr('Other applications')],['general',tr('General tasks')],['near',tr('Coming up')]];
+const parts=[['calls',tr('Other applications')],['general',tr('General tasks')],['game',tr('The umbrella ride')]];
 let showing={};
 try{showing=JSON.parse(localStorage.getItem('phd-shows')||'{}')||{}}catch{}
 const shows=key=>showing[key]??true;
@@ -131,8 +137,7 @@ try{moreOpen=localStorage.getItem('phd-more')==='1'}catch{}
 function toggleMore(){
  moreOpen=!moreOpen;
  try{localStorage.setItem('phd-more',moreOpen?'1':'')}catch{}
- render();
- if(moreOpen)rise('others');
+ unroll('others');
 }
 // The other applications can be folded away in the same manner, and are open until then.
 let callsOpen=true;
@@ -140,20 +145,63 @@ try{callsOpen=localStorage.getItem('phd-calls')!=='0'}catch{}
 function toggleCalls(){
  callsOpen=!callsOpen;
  try{localStorage.setItem('phd-calls',callsOpen?'1':'0')}catch{}
- render();
- if(callsOpen)rise('calls');
+ unroll('calls');
 }
-// What comes forward rises into place, up to the next heading.
-function rise(what){for(let el=$(`[data-act=${what}]`).closest('h3').nextElementSibling;el&&el.tagName!=='H3';el=el.nextElementSibling)appear(el)}
+// The rows under a heading unfold like those of an article. Other applications may change with the articles, and then follow along.
+function unroll(what){
+ const old=new Map([...document.querySelectorAll('.part')].map(el=>[el.dataset.under,{tall:el.offsetHeight,rows:[...el.childNodes]}]));
+ render();
+ if(calm())return;
+ const time={duration:320,easing:'cubic-bezier(.3,.1,.2,1)'},fading='.what>*,.line>*,.t>*';
+ for(const el of document.querySelectorAll('.part')){
+   const was=old.get(el.dataset.under)||{tall:0,rows:[]},tall=el.offsetHeight,turned=el.dataset.under===what,closing=turned&&!el.childElementCount;
+   if(was.tall===tall)continue;
+   // What is folded away is drawn until it is gone, but can no longer be pressed.
+   if(closing){el.append(...was.rows);el.inert=true}
+   el.classList.add('rolling');
+   el.animate({height:[was.tall+'px',tall+'px']},time).onfinish=()=>{el.classList.remove('rolling');if(closing){el.replaceChildren();el.inert=false}};
+   if(!turned)continue;
+   for(const x of el.querySelectorAll(fading)){const full=getComputedStyle(x).opacity;x.animate({opacity:closing?[full,0]:[0,full]},closing?{duration:160,fill:'forwards'}:{duration:200,delay:120,easing:'ease-out',fill:'backwards'})}
+   $(`[data-act=${what}] svg`).animate({rotate:[closing?'90deg':'-90deg','0deg']},time);
+ }
+}
 const folding=(what,open,name)=>`<button type="button" class="possible" data-act="${what}" aria-expanded="${open}">${icon('next',12)}${name}</button>`;
+// Where the names and the marks of an article are, on its own line or on the lines under it.
+function piecesOf(item,open){
+ const found=new Map();
+ for(const row of item.querySelectorAll(open?'.unfold :is([data-of],.task)':'.r .app')){
+   const id=row.dataset.of||row.dataset.order,name=row.querySelector(open?'.line>:is(.text,textarea)':'.name');
+   for(const el of [name,...row.querySelectorAll(open?'.t>i:not(.m,.now)':'i')]){
+     if(!el||el.style.visibility==='hidden')continue;
+     const box=el.getBoundingClientRect(),text=el===name;
+     found.set(id+' '+(text?'name':el.classList[0]),{el,text,x:box.left,y:box.top+(text?Math.min(box.height,22):box.height)/2});
+   }
+ }
+ return found;
+}
+// The names and the marks glide between the line of the article and lines of their own. The rest fades.
 function toggleRow(id){
- const item=[...document.querySelectorAll('.item')].find(el=>el.dataset.order===id),inner=item.querySelector('.unfold>div');
- const open=!unfolded.has(id);
+ const item=[...document.querySelectorAll('.item')].find(el=>el.dataset.order===id),box=item.querySelector('.unfold'),inner=box.firstElementChild;
+ const open=!unfolded.has(id),from=calm()?null:piecesOf(item,!open),tall=box.offsetHeight,time={id:'fold',duration:320,easing:'cubic-bezier(.3,.1,.2,1)'};
  rememberRow(id,open);
+ item.getAnimations({subtree:true}).filter(a=>a.id==='fold').forEach(a=>a.cancel());
  if(open){inner.innerHTML=unfoldedRows(id,trackWidth());inner.querySelectorAll('textarea.inline').forEach(fit);void inner.offsetHeight}
- else setTimeout(()=>{if(!unfolded.has(id))inner.innerHTML=''},350);
  item.classList.toggle('unfolded',open);
+ item.classList.toggle('opening',open&&!!from);item.classList.toggle('closing',!open&&!!from);
  item.querySelector('.chevron').setAttribute('aria-expanded',open);
+ const settle=()=>{item.classList.remove('opening','closing');if(!open)inner.innerHTML=''};
+ if(!from)return settle();
+ box.animate({height:[tall+'px',(open?box.offsetHeight:0)+'px']},time).onfinish=settle;
+ const moved=new Set();
+ for(const [key,{el,text,x,y}] of piecesOf(item,open)){
+   const old=from.get(key);
+   if(!old)continue;
+   moved.add(el);
+   if(!open)old.el.style.visibility='hidden';
+   // A date has the same place across on every line, so a mark only goes up or down.
+   el.animate({translate:[`${text?old.x-x:0}px ${old.y-y}px`,'0px 0px']},time);
+ }
+ for(const el of item.querySelectorAll(open?'.unfold :is(.line,.t)>*,.unfold .more':'.r .app>*'))if(!moved.has(el))el.animate({opacity:[0,getComputedStyle(el).opacity]},{id:'fold',duration:200,delay:120,easing:'ease-out',fill:'backwards'});
 }
 // One application or task on a line of its own has room for its dates in words.
 // The list of applications passes its own months, and has the last day in words already.
@@ -166,7 +214,7 @@ function datedTrack(r,width,cls='',months=range(),behind='',dueInWords=true){
  if(whole&&r.due>=from&&monthStart(r.due)<to){
    const s=Math.max(0,x(monthStart(r.due))),e=Math.min(100,x(r.due));
    marks.push({a:s*width/100-2,b:e*width/100+2,text:dueText(r),what:'',html:`<i class="mon" style="left:${s}%;width:${e-s}%"></i>`});
- }else if(r.kind==='task')mark(r.due,'dot','');
+ }else if(r.kind==='task')mark(r.due,r.deadline?'due':'dot','');
  else{
    if(!r.due)mark(r.opens,'opn','opens {0}');
    mark(r.due,'due','deadline {0}');mark(r.decision,'ans','answer {0}');
@@ -201,16 +249,14 @@ function datedTrack(r,width,cls='',months=range(),behind='',dueInWords=true){
  return `<div class="t ${cls} ${marks.length?'':'blank'}" title="${esc([period&&tr('opens {0}',pretty(r.opens)),...marks.map(m=>m.what?tr(m.what,m.text):m.text)].filter(Boolean).join(' · '))}">${behind}${gridLines(x,from,to)}${period}${line}${marks.map(m=>m.html).join('')}${labels.join('')}${gone}</div>`;
 }
 const leaveOut=r=>act(icon(r.hidden?'plus':'close',11),r.hidden?'take-in':'leave-out',r.id,'mini quiet',tr(r.hidden?'Show {0} in Plan':'Hide {0} in Plan',eventName(r)));
-const appRow=(r,choice,width,cls='')=>`<div class="s ${cls}"><div class="line">${icon(r.kind,13)}${act(esc(r.title),'panel',r.id,'text grow',r.notes?r.title+'. '+r.notes:'')}${choice}</div>${datedTrack(r,width,cls)}</div>`;
+const appRow=(r,choice,width,cls='')=>`<div class="s ${cls}" data-of="${esc(moveKey(r))}"><div class="line">${icon(r.kind,13)}${act(esc(r.title),'panel',r.id,'text grow',r.notes?r.title+'. '+r.notes:'')}${choice}</div>${datedTrack(r,width,cls)}</div>`;
 function unfoldedRows(id,width){
- const rows=tasksOf(id),blank=datedTrack({kind:'task'},width);
- const shared=id==='common',apps=shared?[]:byDate(db.filter(r=>(chosen(r)||going(r))&&home(r)===id));
+ const rows=tasksOf(id),apps=byDate(db.filter(r=>(chosen(r)||going(r))&&home(r)===id));
  return `<div>${openTasks(rows).map(r=>taskLine(r,datedTrack(r,width))).join('')}</div>
  ${rows.filter(proposal).map(r=>`<div class="s idea">${ideaLine(r)}${datedTrack(r,width,'faint')}</div>`).join('')}
- <div class="s">${newTask(id)}${blank}</div>
- ${revisions(find(id)).map(r=>`<div class="s"><div class="line">${icon('article',13)}${act(esc(r.title),'home',id,'text grow')}</div>${datedTrack(r,width)}</div>`).join('')}
- ${apps.map(r=>appRow(r,statusChoice(r)+leaveOut(r),width,r.hidden||undecided(r)?'faint':'')).join('')}
- <div class="s foot"><div class="line">${act(tr(shared?'All tasks and documents':'Open the article')+icon('next',12),'home',id,'link pale')}</div>${blank}</div>`;
+ <div class="s">${newTask(id)}${datedTrack({kind:'task'},width)}</div>
+ ${revisions(find(id)).map(r=>`<div class="s" data-of="${esc(moveKey(r))}"><div class="line">${icon('article',13)}${act(esc(r.title),'home',id,'text grow')}</div>${datedTrack(r,width)}</div>`).join('')}
+ ${apps.map(r=>appRow(r,statusChoice(r)+leaveOut(r),width,r.hidden||undecided(r)?'faint':'')).join('')}`;
 }
 const chevron=(r,open)=>`<button type="button" class="chevron" data-act="unfold" data-value="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(tr('Unfold {0}',r.title))}" title="${esc(tr('Unfold'))}">${icon('next',14)}</button>`;
 const liked=r=>undecided(r)&&r.status==='interested'&&!passed(r)&&!r.hidden;
@@ -230,7 +276,7 @@ function standing(r){
  const sent=sentTo(r),at=sent?tr('With {0}',sent.name):'';
  return `${r.status||!sent?`<small>${esc(r.status||stageNames[stageOf(r)])}</small>`:''}${sent?waitRow(at,sent.date,waitText(at,sent.date)):''}`;
 }
-const looseLine=apps=>apps.filter(dateless).map(a=>`<small class="loose">${act(icon(a.kind,12)+`<span>${esc(eventName(a))}, ${a.opens?tr('opens {0}',pretty(a.opens)):tr('no date')}</span>`,'panel',a.id,'text')}</small>`).join('');
+const looseLine=apps=>apps.filter(dateless).map(a=>`<small class="loose">${act(icon(a.kind,12)+`<span>${esc(eventName(a))}${sharing&&undecided(a)?` (${esc(label(a))})`:''}, ${a.opens?tr('opens {0}',pretty(a.opens)):tr('no date')}</span>`,'panel',a.id,'text')}</small>`).join('');
 function articleLane(r,width){
  const open=unfolded.has(r.id),todo=openTasks(tasksOf(r.id)),apps=[...revisions(r),...byDate([...appsOf(r.id).filter(a=>!a.hidden),...db.filter(a=>liked(a)&&home(a)===r.id)])];
  const tools=`<span class="tools">${act(icon('pin',13),'select',r.id,'mini pin '+(r.shared?'on':''),tr(r.shared?'Unpin {0} from the top':'Pin {0} to the top',r.title))}${grip(r)}</span>`;
@@ -260,8 +306,8 @@ function board(papers,width){
  const newPaper=add(`<form id="newpaper" class="line">${icon('plus',13)}<input id="newpaper-title" name="title" placeholder="${esc(tr('New article'))}" aria-label="${esc(tr('New article'))}" autocomplete="off"></form>`);
  return `<section class="board"><div class="strip" style="--w:${width}px"><div><div class="r head"><span class="shift">${act(tr('Today'),'slide','0','link back')}${act(icon('back',14),'slide','-3','mini',tr('Earlier'))}${act(icon('next',14),'slide','3','mini',tr('Later'))}</span><div class="t">${monthNames(x,from,to)}</div></div>
  <div class="lanes"><div class="lines">${gridLines(x,from,to)}</div>${lanesOf(first,width)}
- ${others.length?`<h3>${folding('others',moreOpen,tr('More articles ({0})',others.length))}</h3>${moreOpen?lanesOf(others,width)+newPaper:''}`:newPaper}
- ${calls.length?`<h3>${folding('calls',callsOpen,tr('Other applications')+(callsOpen?'':` (${calls.length})`))}</h3>${callsOpen?callRows.join(''):''}`:''}${part(act(tr('General tasks'),'home','common','text'),general)}${general.length?'':add('<span></span>'+key)}</div></div></div></section>`;
+ ${others.length?`<h3>${folding('others',moreOpen,tr('More articles ({0})',others.length))}</h3><div class="part" data-under="others">${moreOpen?lanesOf(others,width)+newPaper:''}</div>`:newPaper}
+ ${calls.length?`<h3>${folding('calls',callsOpen,tr('Other applications')+(callsOpen?'':` (${calls.length})`))}</h3><div class="part" data-under="calls">${callsOpen?callRows.join(''):''}</div>`:''}${part(act(tr('General tasks'),'home','common','text'),general)}${general.length?'':add('<span></span>'+key)}</div></div></div></section>`;
 }
 // Each collision is told once, from the application that has the most of them.
 function collisions(){
@@ -273,43 +319,14 @@ function collisions(){
  }
  return lines;
 }
-function coming(){
- const limit=addDays(42),items=[];
- for(const r of db){
-   if(r.kind==='task'&&openTasks([r]).length&&r.due&&r.due<=limit)items.push([r.due,r,'']);
-   if(r.kind==='article'&&active(r))for(const j of revisions(r))if(j.due<=limit)items.push([j.due,j,'']);
-   if(!chosen(r)||over(r)&&!missed(r)&&!unanswered(r))continue;
-   if(r.status==='to-apply'&&r.opens>=today()&&r.opens<=limit)items.push([r.opens,r,'opens']);
-   if(r.status==='to-apply'&&r.due&&r.due<=limit)items.push([r.due,r,'deadline']);
-   if(r.status==='applied'&&r.decision&&r.decision<=limit)items.push([r.decision,r,'answer']);
-   if(r.start>=today()&&r.start<=limit)items.push([r.start,r,'starts']);
- }
- return items.sort((a,b)=>a[0].localeCompare(b[0]));
-}
-const nearText=(r,what)=>esc(r.kind==='task'||!what?r.title:eventName(r)+', '+tr(what));
-const nearDate=(d,r,what)=>`<time class="${late(d)}">${what==='deadline'&&roughDate(r)?tr('c.')+' ':''}${r.kind==='task'?dueText(r):pretty(d)}</time>`;
-const nearHome=r=>r.kind==='journal'?r.id:home(r);
-// What is due in the next six weeks lies below the plan. A long list is folded: what is late must not push away what is coming.
-let allNear=false;
-function shortNear(rows,most=12){
- const gone=rows.filter(([d])=>d<today()),ahead=rows.filter(([d])=>d>=today()),kept=gone.slice(-Math.max(3,most-ahead.length));
- return [...kept,...ahead].slice(0,most);
-}
-function nearBlock(){
- const item=([d,r,what])=>{const inside=['task','journal'].includes(r.kind);return act(nearText(r,what),inside?'home':'panel',inside?nearHome(r):r.id,'text',[r.title,paperName(nearHome(r))].join(' · '))};
- const all=coming(),short=shortNear(all),rows=allNear?all:short;
- return `<section class="near"><h2>${tr('Coming up')}</h2>${rows.length?`<ol style="--rows:${Math.ceil(rows.length/3)}">${rows.map(n=>`<li>${nearDate(...n)}${n[1].kind==='task'?check(n[1]):'<i></i>'}${item(n)}</li>`).join('')}</ol>`:empty(tr('Nothing in the next six weeks.'))}
- ${all.length>short.length?act(allNear?tr('Show fewer'):tr('Show all {0}',all.length),'allnear','','link pale'):''}</section>`;
-}
-// Last come decisions that are waiting, collisions, and articles that can be brought back.
+// Last come collisions, and articles that can be brought back.
 function looseEnds(){
- const limit=addDays(42),waiting=rounds(db.filter(undecided)).filter(r=>r.due>=today()&&r.due<=limit).length,gone=db.filter(r=>r.kind==='article'&&!active(r));
- return `${waiting?act(tr(waiting===1?'{0} application without a decision closes by {1}':'{0} applications without a decision close by {1}',waiting,pretty(limit,{day:'numeric',month:'long'}))+icon('next',13),'page','applications','link pale'):''}
- ${collisions().map(t=>`<p class="late clashline">${esc(t)}</p>`).join('')}
+ const gone=db.filter(r=>r.kind==='article'&&!active(r));
+ return `${collisions().map(t=>`<p class="late clashline">${esc(t)}</p>`).join('')}
  ${gone.length?`<details class="fold"><summary>${tr('Removed articles ({0})',gone.length)}</summary>${gone.map(r=>`<div class="line"><span class="grow">${esc(r.title)}</span>${act(tr('Restore'),'restore',r.id,'link')}</div>`).join('')}</details>`:''}`;
 }
 function planPage(){
  if(welcoming())return welcomePage();
  const papers=manual(of('article')),told=newsLine();
- return `${told?`<div class="bar plain">${told}</div>`:''}${board(papers,trackWidth())}<div class="below">${shows('near')?nearBlock():''}${looseEnds()}</div>`;
+ return `${told?`<div class="bar plain">${told}</div>`:''}${board(papers,trackWidth())}<div class="below">${looseEnds()}</div>${shows('game')?'<div id="rain"></div>':''}`;
 }

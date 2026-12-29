@@ -7,7 +7,8 @@ function statusChoice(r){
  const list=['to-apply',...(r.kind==='grant'?[]:['to-attend']),'applied',r.kind==='grant'?'granted':'accepted','rejected','interested','declined','undecided'];
  return choose(r,'status',tr('Decision on {0}',r.title),[...new Set([...list,r.status])].map(s=>[s,labels[s]||s]),r.status,'decision');
 }
-const quick=r=>`<span class="answers">${answers.map(([s,l])=>`<button type="button" data-act="answer" data-value="${esc([r.id,s].join('|'))}" aria-pressed="${r.status===s}">${l}</button>`).join('')}</span>`;
+// The window has room for one more: what was sent before it came into the plan.
+const quick=(r,more=[])=>`<span class="answers">${[...answers.slice(0,1),...more.map(s=>[s,labels[s]]),...answers.slice(1)].map(([s,l])=>`<button type="button" data-act="answer" data-value="${esc([r.id,s].join('|'))}" aria-pressed="${r.status===s}">${l}</button>`).join('')}</span>`;
 function season(){
  const from=today(),to=addDays(284);
  return {from,to,x:scale(from,to)};
@@ -16,12 +17,17 @@ function applyWidth(){
  const all=Math.min(1080,($('#main')?.clientWidth||1130)-51);
  return innerWidth<=760?all:(all-278)*2/4.45;
 }
+// What speaks for a call is the line that begins with Why in its terms, or else what it is about.
+function whyOf(r){
+ const line=(r.notes||'').split('\n').find(l=>startsWith(l.trim(),everyWord('why')));
+ return line?line.replace(/^[^:]*:\s*/,''):(r.description||'').split('\n')[0];
+}
 function applyLine(r,{from,to},away,sub=''){
  const mine=chosen(r);
  const later=laterRounds(r).length,near=undecided(r)&&r.due>=today()&&r.due<=addDays(14);
- const where=mine||going(r)?applyingWith(r):'<span></span>';
+ const open=undecided(r)&&!going(r),where=mine||going(r)?applyingWith(r):open?'':'<span></span>';
  return `<div class="a ${sub}" data-row="${esc(r.id)}"><time class="${mine&&r.status==='to-apply'?late(r.due):near?'soon':''}" ${roughDate(r)?`title="${esc(tr('Approximate date. The call for this year has not been checked.'))}"`:''}>${roughDate(r)?tr('c.')+' ':''}${pretty(r.due)||'–'}</time>
- <span class="name">${act(esc(r.title),'panel',r.id,'text',r.notes?r.title+'. '+r.notes:'')}${later?`<small>${tr('+{0} later',later)}</small>`:''}</span>${where}
+ <span class="name ${open?'wide':''}">${act(esc(r.title),'panel',r.id,'text',r.notes?r.title+'. '+r.notes:'')}${later?`<small>${tr('+{0} later',later)}</small>`:''}${open&&whyOf(r)?`<span class="why">${esc(whyOf(r))}</span>`:''}</span>${where}
  ${datedTrack(r,applyWidth(),mine?'':'faint',[from,to],mine?'':away,false)}
  ${mine||closed(r)||r.status==='interested'&&!passed(r)?statusChoice(r):quick(r)}</div>`;
 }
@@ -33,18 +39,21 @@ function applyPage(){
  // A grant for one conference is listed under it, as long as the conference is on the page.
  // A grant that has been chosen does not wait among the rest because its conference does.
  const parents=[...mine,...open],fitsUnder=(g,p)=>!going(g)||going(p),under=r=>r.kind==='grant'&&parents.some(p=>r.related?.includes(p.id)&&fitsUnder(r,p));
- const block=r=>applyLine(r,sc,away)+grantsFor(r).filter(g=>fits(g)&&fitsUnder(g,r)&&!(undecided(g)&&passed(g))).map(g=>applyLine(g,sc,away,'sub')).join('');
+ const block=r=>applyLine(r,sc,away)+grantsFor(r).filter(g=>fits(g)&&fitsUnder(g,r)&&!(undecided(g)&&passed(g))).map(g=>applyLine(g,sc,away,going(r)&&!going(g)&&undecided(g)?'sub unanswered':'sub')).join('');
  const top=rows=>rows.filter(r=>!under(r)).map(block).join('');
  const dated=byDate(open.filter(r=>r.due)),loose=byDate(open.filter(r=>!r.due));
  const fold=(key,name,rows)=>rows.length?`<details class="fold" data-fold="${key}"><summary>${tr(name,rows.length)}</summary>${rows.map(r=>applyLine(r,sc,'')).join('')}</details>`:'';
  const free=rows=>rows.filter(r=>!under(r));
+ // Nothing is left only when nothing waits: not without a deadline, and not a grant under its conference.
+ const none=open.length?'':empty(db.some(r=>opp(r)&&active(r))?tr('Nothing left to decide.'):tr('This is the list of conferences, summer schools and grants you can apply for. Add one above or get help from an LLM.'));
+ const first=top(dated),rest=free(loose),waiting=first?first+(rest.length?`<details class="fold" data-fold="loose"><summary>${tr('{0} without a deadline',rest.length)}</summary>${top(loose)}</details>`:''):top(loose)||none;
+ const decide=waiting?`<h3 class="g">${tr('To decide')}</h3>${waiting}`:'';
  return `<form id="quickadd"><input id="quickadd-title" name="title" placeholder="${esc(tr('Paste a link or write a name'))}" aria-label="${esc(tr('Link or name'))}" autocomplete="off">
  <select name="kind" aria-label="${esc(tr('Type'))}">${opt('conference',types.conference,'')+opt('school',types.school,'')+opt('grant',types.grant,'')}</select><label>${tr('Deadline')} <input type="date" name="due"></label><button class="btn solid">${tr('Add')}</button></form>
  <div class="bar"><span class="seg">${kinds.map(([v,l])=>`<button type="button" data-act="kind" data-value="${v}" aria-pressed="${filter.kind===v}">${l}</button>`).join('')}</span>
  <span class="grow"></span><p class="key"><span><i class="open"></i>${tr('Open for applications')}</span><span><i class="due"></i>${tr('Deadline')}</span><span><i class="ans"></i>${tr('Answer')}</span><span><i class="ev"></i>${tr('Takes place')}</span>${away?`<span><i class="away"></i>${tr('Already busy')}</span>`:''}</p></div>
  <section class="apps"><div class="a head"><span>${tr('Deadline')}</span><span></span><span></span><div class="t">${monthNames(sc.x,sc.from,sc.to,2)}</div><span></span></div>
- ${mine.length?`<h3 class="g">${tr('Active')}</h3>${top(mine)}`:''}<h3 class="g">${tr('To decide')}</h3>${top(dated)||(db.some(r=>opp(r)&&active(r))?empty(tr('Nothing left to decide.')):empty(tr('This is the list of conferences, summer schools and grants you can apply for. Add one above or get help from an LLM.')))}
- ${free(loose).length?`<details class="fold" data-fold="loose"><summary>${tr('{0} without a deadline',free(loose).length)}</summary>${top(loose)}</details>`:''}
+ ${mine.length?`<h3 class="g">${tr('Active')}</h3>${top(mine)}`:''}${decide}
  ${fold('no','{0} declined or rejected',byDate(all.filter(r=>['declined','rejected'].includes(r.status))))}
  ${fold('finished','{0} finished',byDate(all.filter(finished)))}${fold('passed','{0} passed without a decision',byDate(all.filter(r=>undecided(r)&&passed(r))))}</section>`;
 }
@@ -73,7 +82,7 @@ function togetherBlock(r){
 function appPanel(r){
  const later=laterRounds(r),hits=clashes(r),names={opens:tr('Opens'),due:tr('Deadline'),decision:tr('Answer'),start:tr('Starts'),end:tr('Ends')};
  const block=(name,body)=>`<section><h3>${name}</h3>${body}</section>`,own=manual(db.filter(t=>t.kind==='task'&&t.related?.includes(r.id)));
- return [field(r,'title',tr('Name'),'one headline'),`<div class="two state"><div class="bar"><small>${types[r.kind]}${r.country?' · '+esc(r.country):''}</small>${undecided(r)?quick(r):statusChoice(r)}${chosen(r)||going(r)?`<label>${tr('Applying with')} ${applyingWith(r)}</label>`:''}</div><div class="bar">${chosen(r)||r.status==='interested'?`<label><input type="checkbox" data-visible="${esc(r.id)}" ${r.hidden?'':'checked'}>${tr('Show in Plan')}</label>`:''}</div></div>
+ return [field(r,'title',tr('Name'),'one headline'),`${asksBlock(r,own)}<div class="two state"><div class="bar"><small>${types[r.kind]}${r.country?' · '+esc(r.country):''}</small>${undecided(r)?quick(r,['applied']):statusChoice(r)}${chosen(r)||going(r)?`<label>${tr('Applying with')} ${applyingWith(r)}</label>`:''}</div><div class="bar">${chosen(r)||r.status==='interested'?`<label><input type="checkbox" data-visible="${esc(r.id)}" ${r.hidden?'':'checked'}>${tr('Show in Plan')}</label>`:''}</div></div>
  ${hits.length?`<p class="late">${tr('Overlaps with {0}',esc(hits.map(a=>a.title).join(', ')))}</p>`:''}
  <div class="dates">${Object.entries(names).map(([k,l])=>`<label>${l}${dateField(r,k,l)}</label>`).join('')}</div>
  ${unsure(r)?`<p class="soft">${r.certainty==='awaited'?tr('Not announced yet.'):r.certainty==='check-terms'?tr('The terms need checking.'):tr('Uncertain: {0}',esc(r.certainty))}</p>`:''}

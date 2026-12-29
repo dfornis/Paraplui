@@ -11,14 +11,16 @@ function still(html){
  return box.innerHTML;
 }
 const shareApps=id=>appsOf(id).filter(a=>!a.hidden);
-const appLines=apps=>apps.map(a=>`<small class="pick">${esc(label(a))}: ${esc(eventName(a))}${a.due&&!passed(a)?', '+tr('deadline {0}',pretty(a.due)):''}${a.start?', '+span(a):''}</small>`).join('');
+// What is only being thought about is there when it is asked for, and is drawn in outline so that nobody takes it for decided.
+const shareMaybe=id=>byDate(db.filter(a=>liked(a)&&home(a)===id));
+const appLines=apps=>apps.map(a=>`<small class="pick">${esc(eventName(a))} (${esc(label(a))})${a.due&&!passed(a)?', '+tr('deadline {0}',pretty(a.due)):''}${a.start?', '+span(a):''}</small>`).join('');
 const journals=r=>journalText(r,false).map(t=>`<small class="pick">${esc(t)}</small>`).join('');
 // What the person wants to talk about at the meeting, first in the window and under the title.
 const talk=(r,whole)=>!r.discuss?'':whole?`<div class="talk"><h3>${tr('To discuss')}</h3><p>${esc(r.discuss)}</p></div>`:`<small class="talk">${tr('To discuss')}: ${esc(r.discuss)}</small>`;
 // What is shared follows what is pinned to the top, until something else is chosen under Share.
 const onPage=r=>r.onpage??!!r.shared;
 // What is on the page is chosen for each page. Tasks, notes and names of others are left out until they are asked for.
-const pieces=[['description',tr('About the article'),true],['journals',tr('Journals'),true],['applications',tr('Applications'),true],['coauthors',tr('Co-authors'),false],['tasks',tr('Tasks'),false],['notes',tr('Notes'),false]];
+const pieces=[['description',tr('About the article'),true],['journals',tr('Journals'),true],['applications',tr('Applications'),true],['considering',tr('Applications you are considering'),false],['coauthors',tr('Co-authors'),false],['tasks',tr('Tasks'),false],['notes',tr('Notes'),false]];
 let included={},tried={};
 try{included=JSON.parse(localStorage.getItem('phd-included')||'{}')||{}}catch{}
 const includes=(id,piece)=>(example?tried:included)[id]?.[piece]??pieces.find(([key])=>key===piece)[2];
@@ -37,23 +39,25 @@ function shareBody(id){
  sharing=true;
  try{
    const [from,to]=range(),x=scale(from,to),day=pretty(today(),{day:'numeric',month:'long',year:'numeric'}),wide=1400;
-   const has=piece=>includes(id,piece),calls=r=>has('applications')?shareApps(r.id):[],todo=r=>has('tasks')?openTasks(tasksOf(r.id)):[];
+   const has=piece=>includes(id,piece),sure=r=>has('applications')?shareApps(r.id):[],maybe=id=>has('considering')?shareMaybe(id):[],calls=r=>[...sure(r),...maybe(r.id)],todo=r=>has('tasks')?openTasks(tasksOf(r.id)):[];
    const line=r=>track(calls(r),[],wide,byDate(todo(r).filter(t=>t.due)));
    // The same surface as in the plan. The browser of the reader scrolls it.
-   const surface=(cls,lanes)=>`<section class="board${cls}"><div class="strip" style="--w:${wide}px"><div><div class="r head"><span></span><div class="t">${monthNames(x,from,to)}</div></div><div class="lanes"><div class="lines">${gridLines(x,from,to)}</div>${lanes}</div></div></div></section><p class="key">${lanes.includes('class="open"')?`<span><i class="open"></i>${tr('Open for applications')}</span>`:''}<span><i class="due"></i>${tr('Deadline')}</span><span><i class="ans"></i>${tr('Answer')}</span><span><i class="ev"></i>${tr('Takes place')}</span>${has('tasks')?`<span><i class="dot"></i>${tr('Task')}</span>`:''}</p>`;
+   const surface=(cls,lanes)=>`<section class="board${cls}"><div class="strip" style="--w:${wide}px"><div><div class="r head"><span></span><div class="t">${monthNames(x,from,to)}</div></div><div class="lanes"><div class="lines">${gridLines(x,from,to)}</div>${lanes}</div></div></div></section><p class="key">${lanes.includes('class="open"')?`<span><i class="open"></i>${tr('Open for applications')}</span>`:''}<span><i class="due"></i>${tr('Deadline')}</span><span><i class="ans"></i>${tr('Answer')}</span><span><i class="ev"></i>${tr('Takes place')}</span>${lanes.includes(' faint"')?`<span class="faint"><i class="due"></i>${tr('Under consideration')}</span>`:''}${has('tasks')?`<span><i class="dot"></i>${tr('Task')}</span>`:''}</p>`;
    const head=hint=>`<h1>${esc(shareTitle(id))}</h1><p class="soft">${tr('Updated {0}',day)}${hint?' · '+hint:''}</p>`;
    // Everything about one article: how far it has come, the whole text, journals and applications.
    const whole=r=>{
-     const apps=calls(r),tasks=todo(r),notes=has('notes')&&(r.notes||'').trim(),names=has('coauthors')&&r.coauthors;
-     const list=tasks.length?`<div class="todo"><h2>${tr('Tasks')}</h2>${tasks.map(t=>`<div class="line"><i class="check ${t.waiting&&!halfway(t)?'turn':halfway(t)?'half':''}"></i><p class="grow">${esc(t.title)}${t.waiting&&!startsWith(t.title,everyWord('waiting'))?` <small>${tr('Waiting for someone else')}</small>`:''}</p><time>${dueText(t)}</time></div>`).join('')}</div>`:'';
-     return `<div class="whole"><div>${talk(r,true)}${has('description')?fullText(r):''}${list}${notes?`<h2>${tr('Notes')}</h2><p class="noted">${esc(notes)}</p>`:''}</div><div class="facts"><h3>${tr('Status')}</h3><p class="steps">${steps.map(s=>`<span class="${s===stageOf(r)?'here':''}">${stageNames[s]}</span>`).join('')}</p>${r.status?`<small class="pick">${esc(r.status)}</small>`:''}${names?`<h3>${tr('Co-authors')}</h3><small class="pick">${esc(names)}</small>`:''}${has('journals')&&journals(r)?`<h3>${tr('Journals')}</h3>${journals(r)}`:''}${apps.length?`<h3>${tr('Applications')}</h3>${appLines(apps)}`:''}</div></div>`;
+     const apps=sure(r),open=maybe(r.id),tasks=todo(r),notes=has('notes')&&(r.notes||'').trim(),names=has('coauthors')&&r.coauthors;
+     const list=tasks.length?`<div class="todo"><h2>${tr('Tasks')}</h2>${tasks.map(t=>`<div class="line"><i class="check ${t.waiting&&!halfway(t)?'turn':halfway(t)?'half':''}"></i><p class="grow">${esc(t.title)}${t.waiting&&!startsWith(t.title,everyWord('waiting'))?` <small>${tr('Waiting for someone else')}</small>`:''}</p><time>${t.deadline&&t.due?tr('deadline {0}',dueText(t)):dueText(t)}</time></div>`).join('')}</div>`:'';
+     return `<div class="whole"><div>${talk(r,true)}${has('description')?fullText(r):''}${list}${notes?`<h2>${tr('Notes')}</h2><p class="noted">${esc(notes)}</p>`:''}</div><div class="facts"><h3>${tr('Status')}</h3><p>${stageNames[stageOf(r)]}</p>${r.status?`<small class="pick">${esc(r.status)}</small>`:''}${names?`<h3>${tr('Co-authors')}</h3><small class="pick">${esc(names)}</small>`:''}${has('journals')&&journals(r)?`<h3>${tr('Journals')}</h3>${journals(r)}`:''}${apps.length?`<h3>${tr('Applications')}</h3>${appLines(apps)}`:''}${open.length?`<h3>${tr('Under consideration')}</h3>${appLines(open)}`:''}</div></div>`;
    };
    if(id!=='plan'){
      const own=line(find(id));
      return still(`${head('')}${whole(find(id))}${own.includes('class="app')?surface(' alone',`<div class="r"><span></span>${own}</div>`):''}`);
    }
    const papers=stages.flatMap(s=>manual(of('article')).filter(r=>onPage(r)&&stageOf(r)===s));
-   return still(`${head(tr('Click an article to read about it.'))}${surface('',papers.map(r=>`<div class="item"><div class="r"><div class="what ${stageOf(r)==='idea'?'light':''}"><span class="title">${esc(r.title)}</span><small>${esc(r.status||stageNames[stageOf(r)])}</small>${has('tasks')?waitLine(r.id):''}${looseLine(calls(r))}${talk(r)}</div>${line(r)}</div></div>`).join(''))}
+   // What is considered without an article to go with has a row of its own, last, where the names are written out in full.
+   const loose=maybe('common'),last=loose.length?`<div class="r"><div class="what light"><span>${tr('Under consideration')}</span>${loose.map(a=>`<small>${esc(eventName(a))}${dateless(a)?', '+tr('no date'):''}</small>`).join('')}</div>${track(loose,[],wide)}</div>`:'';
+   return still(`${head(tr('Click an article to read about it.'))}${surface('',papers.map(r=>`<div class="item"><div class="r"><div class="what ${stageOf(r)==='idea'?'light':''}"><span class="title">${esc(r.title)}</span><small>${esc(r.status||stageNames[stageOf(r)])}</small>${has('tasks')?waitLine(r.id):''}${looseLine(calls(r))}${talk(r)}</div>${line(r)}</div></div>`).join('')+last)}
    ${papers.map(r=>`<dialog class="window"><div class="sheetbar"><h1>${esc(r.title)}</h1></div><div class="whole-page">${whole(r)}</div></dialog>`).join('')}`);
  }finally{sharing=false}
 }

@@ -158,7 +158,21 @@ function home(r){
 }
 const tasksOf=id=>manual(db.filter(r=>r.kind==='task'&&home(r)===id));
 const waitsOf=id=>openTasks(tasksOf(id)).filter(r=>r.waiting);
-const openTasks=rows=>rows.filter(r=>active(r)&&!done(r)&&!proposal(r));
+// A task can wait for the answer to an application, or for an article or another task to be ready. Until then it is kept out of Plan.
+function outcomeOf(a){
+ if(!active(a))return 'off';
+ if(opp(a))return ['accepted','granted','to-attend'].includes(a.status)?'yes':a.status==='rejected'?'no':a.status==='declined'?'off':'';
+ return (a.kind==='article'?['accepted','published'].includes(a.stage):done(a))?'yes':'';
+}
+const sleeping=t=>!!find(t.after)&&outcomeOf(find(t.after))!==(t.outcome||'yes');
+function afterText(t,here=''){
+ const a=find(t.after),name=opp(a)?eventName(a):a.title,no=t.outcome==='no';
+ if(sleeping(t)&&outcomeOf(a))return tr('No longer needed: {0}',name);
+ if(!opp(a))return a.kind==='article'?tr('When {0} is accepted',paperName(a.id)):tr('When this is done: {0}',name);
+ return a.id===here?tr(no?'If it is a no':'If it is a yes'):tr(no?'If it is a no: {0}':'If it is a yes: {0}',name);
+}
+const unready=rows=>rows.filter(r=>active(r)&&!done(r)&&!proposal(r));
+const openTasks=rows=>unready(rows).filter(r=>!sleeping(r)),laterTasks=rows=>unready(rows).filter(sleeping);
 const appsOf=id=>byDate(db.filter(r=>chosen(r)&&home(r)===id));
 const paperName=id=>id==='common'?common.title:(find(id)?.title||'').split(/:| \/ /)[0];
 // The first paragraph introduces the article in tables, the whole text is in its window.
@@ -167,10 +181,9 @@ function intro(r){
  return first.length>420?first.slice(0,400).replace(/\s+\S*$/,'')+' …':first;
 }
 const journalStates={considered:tr('Considered'),submitted:tr('Submitted'),revision:tr('Revision'),accepted:tr('Accepted (article)'),published:tr('Published'),rejected:tr('Rejected')};
-const journalPhrases={considered:tr('Journal in mind: {0}'),submitted:tr('Submitted to: {0}'),revision:tr('Being revised for: {0}'),accepted:tr('Accepted by: {0}'),published:tr('Published in: {0}'),rejected:tr('Rejected by: {0}')};
 const journalDates={submitted:tr('submitted'),revision:tr('due by')};
-// Dates stay on this computer. The shared page asks for the names only.
-const journalText=(r,dates=true)=>['published','accepted','revision','submitted','considered'].map(s=>{const names=(r.journals||[]).filter(j=>j.status===s).map(j=>j.name+(dates&&j.date&&journalDates[s]?', '+(s==='revision'?journalDates[s]+' ':'')+pretty(j.date):''));return names.length?journalPhrases[s].replace('{0}',()=>names.join(', ')):''}).filter(Boolean);
+// Each journal with its state after it, in the same words as in the window. Dates stay on this computer: the shared page asks for the names only.
+const journalText=(r,dates=true)=>['published','accepted','revision','submitted','considered'].flatMap(s=>(r.journals||[]).filter(j=>j.status===s).map(j=>`${j.name} (${journalStates[s]}${dates&&j.date&&journalDates[s]?', '+(s==='revision'?journalDates[s]+' ':'')+pretty(j.date):''})`));
 // A revision has a last day like an application and is drawn the same way.
 const revisions=a=>(a?.journals||[]).filter(j=>j.status==='revision'&&j.date).map(j=>({id:a.id,kind:'journal',title:tr('Revision: {0}',j.name.replaceAll(',','')),status:'revision',due:j.date}));
 // The article follows its journals: sent in, published, or back on the desk.
@@ -215,9 +228,9 @@ const dateField=(r,key,title)=>`<input type="date" class="inline" min="2000-01-0
 let undo=null;
 function placeToast(){const el=$('#toast');(topmost()||document.body).append(el);el.showPopover?.()}
 function hush(){const el=$('#toast');el.classList.remove('visible');el.hidePopover?.()}
-function toast(msg,back=null){
+function toast(msg,back=null,name=tr('Undo')){
  const el=$('#toast');undo=back;
- el.innerHTML=esc(msg)+(back?act(tr('Undo'),'undo','','link'):'');el.classList.add('visible');placeToast();
+ el.innerHTML=esc(msg)+(back?act(name,'undo','','link'):'');el.classList.add('visible');placeToast();
  clearTimeout(timer);timer=setTimeout(()=>{hush();undo=null},back?9000:4500);
 }
 function report(e){
@@ -263,8 +276,11 @@ async function save(r,redraw=true){
 const change=(id,fields)=>save({id,version:find(id).version,...fields});
 // Save and offer the way back to exactly what the fields were.
 async function changeWithUndo(id,fields,msg){
- const before=find(id),back=Object.fromEntries(Object.keys(fields).map(k=>[k,before[k]??(['hidden','pinned','removed','waiting','month','onpage'].includes(k)?false:k==='journals'?[]:'')]));
- if(await change(id,fields))toast(msg,()=>change(id,back));
+ const before=find(id),asleep=laterTasks(db).filter(t=>t.id!==id).map(t=>t.id),back=Object.fromEntries(Object.keys(fields).map(k=>[k,before[k]??(['hidden','pinned','removed','waiting','month','deadline','onpage'].includes(k)?false:k==='journals'?[]:k==='proposed'?{}:'')]));
+ if(!await change(id,fields))return;
+ // What was waiting for this is told of, since it turns up in Plan by itself.
+ const woke=openTasks(asleep.map(find));
+ toast(msg+(woke.length?'. '+tr('Time for: {0}',woke.map(t=>t.title).join(', ')):''),()=>change(id,back));
 }
 
 /* Text and dates are edited where they are read, and saved while typing. */
@@ -324,7 +340,7 @@ for(const name of ['pointerup','pointercancel'])document.addEventListener(name,(
 /* Order by hand: drag the handle, or use the arrow keys on it. */
 const grip=r=>act(icon('grip',15),'grip',r.id,'grip',tr('Move {0} · drag or use the arrow keys',r.title));
 let sorting=false;
-async function moveItem(id,target,after){
+async function moveItem(id,target,after,keys=false){
  if(sorting||!target||id===target)return;
  const item=find(id),items=manual(db.filter(r=>r.kind===item.kind&&r.id!==id));
  const dest=items.findIndex(r=>r.id===target);
@@ -336,7 +352,7 @@ async function moveItem(id,target,after){
  try{
    if((left&&value<=position(left))||(right&&value>=position(right)))throw Error(tr('The rows are too close. Move the one next to it first.'));
    await change(id,{position:value});
-   [...(topmost()||document).querySelectorAll('.grip')].find(g=>g.dataset.value===id)?.focus({preventScroll:true});
+   if(keys)[...(topmost()||document).querySelectorAll('.grip')].find(g=>g.dataset.value===id)?.focus({preventScroll:true});
  }catch(error){report(error)}finally{sorting=false}
 }
 function reorderWithKey(e){
@@ -345,7 +361,7 @@ function reorderWithKey(e){
  e.preventDefault();
  const line=handle.closest('.sortable'),down=e.key==='ArrowDown';
  const target=down?line.nextElementSibling:line.previousElementSibling;
- if(target?.dataset.order)moveItem(line.dataset.order,target.dataset.order,down);
+ if(target?.dataset.order)moveItem(line.dataset.order,target.dataset.order,down,true);
 }
 document.addEventListener('keydown',reorderWithKey);
 document.addEventListener('pointerdown',e=>{
@@ -356,24 +372,30 @@ document.addEventListener('pointerdown',e=>{
  const lines=[...area.querySelectorAll(':scope > .sortable')];
  if(lines.length<2)return;
  handle.setPointerCapture(id);
- handle.focus({preventScroll:true});
- let target,after,dragging=false,frame=0,lastY=e.clientY;
+ document.activeElement?.blur?.();
+ // The row follows the pointer and the others make room, so that it is seen where it will land. Places are counted from the top of the list, since the page may scroll.
+ const top0=area.getBoundingClientRect().top,from=lines.indexOf(source),page=document.documentElement.classList;
+ const spots=lines.map(line=>{const b=line.getBoundingClientRect();return {top:b.top-top0,bottom:b.bottom-top0,height:b.height}});
+ const place=(line,by)=>line.style.transform=by?`translateY(${by}px)`:'',clear=()=>{area.classList.remove('sorting');lines.forEach(line=>place(line,0))};
+ const tall=(a,b)=>spots.slice(a,b).reduce((sum,x)=>sum+x.height,0);
+ let to=from,dragging=false,frame=0,lastY=e.clientY;
  function update(){
    const box=topmost(),edges=box?.getBoundingClientRect(),scroller=box||document.scrollingElement;
    const top=box?edges.top+58:$('#topbar').getBoundingClientRect().bottom,bottom=box?edges.bottom:innerHeight;
    const speed=lastY<top+30?-8:lastY>bottom-35?8:0;
    if(speed)scroller.scrollTop+=speed;
-   const over=lines.find(line=>lastY<=line.getBoundingClientRect().bottom)||lines.at(-1);
-   const rect=over.getBoundingClientRect();
-   after=lastY>rect.top+rect.height/2;
-   target?.classList.remove('before','after');
-   target=over;
-   if(target!==source)target.classList.add(after?'after':'before');
+   const own=spots[from],wanted=lastY-area.getBoundingClientRect().top-(e.clientY-top0),by=Math.max(spots[0].top-own.top,Math.min(spots.at(-1).bottom-own.bottom,wanted));
+   // It has passed another row when its edge is beyond the middle of it, however tall the two are.
+   const middle=x=>(x.top+x.bottom)/2;
+   to=by>0?from+spots.filter((x,i)=>i>from&&own.bottom+by>middle(x)).length:from-spots.filter((x,i)=>i<from&&own.top+by<middle(x)).length;
+   lines.forEach((line,i)=>place(line,i>from&&i<=to?-own.height:i<from&&i>=to?own.height:0));
+   place(source,by);
    frame=speed?requestAnimationFrame(update):0;
  }
  function motion(ev){
    if(ev.pointerId!==id||(!dragging&&Math.abs(ev.clientY-e.clientY)<4))return;
-   dragging=true;lastY=ev.clientY;source.classList.add('moving');
+   if(!dragging){area.classList.add('sorting');source.classList.add('moving');page.add('dragging')}
+   dragging=true;lastY=ev.clientY;
    cancelAnimationFrame(frame);update();
  }
  function finish(ev){
@@ -381,9 +403,11 @@ document.addEventListener('pointerdown',e=>{
    cancelAnimationFrame(frame);
    handle.removeEventListener('pointermove',motion);
    for(const event of ['pointerup','pointercancel','lostpointercapture'])handle.removeEventListener(event,finish);
-   source.classList.remove('moving');
-   target?.classList.remove('before','after');
-   if(ev.type==='pointerup'&&dragging&&target!==source)moveItem(source.dataset.order,target.dataset.order,after);
+   source.classList.remove('moving');page.remove('dragging');
+   if(ev.type!=='pointerup'||!dragging||to===from)return clear();
+   // It stays where it was dropped until the new order is drawn.
+   place(source,to>from?tall(from+1,to+1):-tall(to,from));
+   moveItem(source.dataset.order,lines[to].dataset.order,to>from).finally(clear);
  }
  handle.addEventListener('pointermove',motion);
  for(const event of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(event,finish);

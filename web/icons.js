@@ -1,6 +1,7 @@
 'use strict';
 const paths={
  trash:'M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7',
+ deadline:'M12 4l8 8-8 8-8-8Z',
  undo:'M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2',
  grip:'M9 5h.3M15 5h.3M9 12h.3M15 12h.3M9 19h.3M15 19h.3',
  notes:'M4 6h16M4 12h16M4 18h9',

@@ -44,6 +44,54 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(article["title"], "Ny titel")
         self.assertEqual([x["actor"] for x in store.history("test")], ["import", "web"])
 
+    def test_a_proposal_changes_nothing_until_it_is_approved(self):
+        store.seed([ARTICLE, TASK, {"id": "c", "kind": "conference", "title": "Testkonferensen", "due": "2027-02-01", "start": "2027-05-01", "end": "2027-05-03"}])
+        given = {"id": "c", "version": 1, "due": "2027-02-10", "start": "2027-06-01", "end": "2027-06-03", "why": "Ny sida"}
+        item = store.propose(given)
+        self.assertEqual((item["due"], item["proposed"]["due"], item["version"]), ("2027-02-01", {"value": "2027-02-10", "why": "Ny sida"}, 2))
+        # It is no news that something waits, only that it was changed.
+        self.assertEqual(store.news(), [])
+        # Approved, it is gone, and so is one that the person has written on their own.
+        left = {k: v for k, v in item["proposed"].items() if k != "due"}
+        item = store.save({"id": "c", "version": 2, "due": "2027-02-10", "proposed": left})
+        self.assertEqual((item["due"], sorted(item["proposed"])), ("2027-02-10", ["end", "start"]))
+        item = store.save({"id": "c", "version": 3, "start": "2027-06-01", "end": "2027-06-03"})
+        self.assertNotIn("proposed", item)
+
+    def test_what_the_person_said_no_to_is_not_proposed_again(self):
+        store.seed([ARTICLE, TASK])
+        store.propose({"id": "test", "version": 1, "notes": "Annat", "why": "Prov"})
+        store.save({"id": "test", "version": 2, "proposed": {}})
+        with self.assertRaisesRegex(ValueError, "said no"):
+            store.propose({"id": "test", "version": 3, "notes": "Annat", "why": "Prov"})
+        self.assertEqual(store.propose({"id": "test", "version": 3, "notes": "Något tredje", "why": "Prov"})["notes"], "Behåll")
+        self.assertIn("notes", store.propose({"id": "test", "version": 4, "notes": "Annat", "why": "Prov"}, force=True)["proposed"])
+
+    def test_a_proposal_has_to_be_possible_and_to_say_why(self):
+        store.seed([ARTICLE, TASK])
+        for bad in ({"id": "test", "version": 1, "notes": "Annat"}, {"id": "test", "version": 1, "shared": True, "why": "Prov"},
+                    {"id": "test", "version": 1, "stage": "Skrivs", "why": "Prov"}, {"id": "test", "version": 1, "notes": "Behåll", "why": "Prov"},
+                    {"id": "saknas", "version": 1, "notes": "Annat", "why": "Prov"}, {"id": "test", "version": 7, "notes": "Annat", "why": "Prov"}):
+            with self.assertRaises(ValueError):
+                store.propose(bad)
+        with self.assertRaises(ValueError):
+            store.save({"id": "test", "version": 1, "proposed": {"notes": "Annat"}})
+        # A day in place of a month takes the month away too.
+        store.save({"id": "idea", "version": 1, "due": "2027-03-01", "month": True})
+        item = store.propose({"id": "idea", "version": 2, "due": "2027-03-10", "why": "Prov"})
+        self.assertEqual({k: v["value"] for k, v in item["proposed"].items()}, {"due": "2027-03-10", "month": False})
+
+    def test_a_task_can_wait_for_an_answer(self):
+        store.seed([ARTICLE, TASK, {"id": "c", "kind": "grant", "title": "Teststiftelsen"}])
+        task = store.save({"id": "idea", "version": 1, "after": "c", "outcome": "no"})
+        for bad in ({"after": "saknas"}, {"after": "idea"}, {"outcome": "maybe"}, {"after": "test"}):
+            with self.assertRaises(ValueError):
+                store.save({"id": "idea", "version": 2, **bad})
+        with self.assertRaises(ValueError):
+            store.save({"id": "test", "version": 1, "after": "c"})
+        self.assertEqual(task["outcome"], "no")
+        self.assertNotIn("outcome", store.save({"id": "idea", "version": 2, "after": ""}))
+
     def test_stage_place_and_hidden_are_validated(self):
         store.seed([ARTICLE, TASK])
         self.assertEqual(store.save({"id": "test", "version": 1, "stage": "idea"})["stage"], "idea")
@@ -73,10 +121,11 @@ class StoreTest(unittest.TestCase):
 
     def test_a_month_is_its_last_day(self):
         store.seed([ARTICLE, TASK])
-        saved = store.save({"id": "idea", "version": 1, "due": "2027-02-03", "month": True, "waiting": True})
+        saved = store.save({"id": "idea", "version": 1, "due": "2027-02-03", "month": True, "waiting": True, "deadline": True})
+        self.assertTrue(saved["deadline"])
         self.assertEqual((saved["due"], saved["month"], saved["waiting"]), ("2027-02-28", True, True))
         self.assertFalse(store.save({"id": "idea", "version": 2, "due": ""})["month"])
-        for wrong in ({"month": True}, {"waiting": True}):
+        for wrong in ({"month": True}, {"waiting": True}, {"deadline": True}):
             with self.assertRaisesRegex(ValueError, "another kind"):
                 store.preview({"id": "test", "version": 1, **wrong})
         with self.assertRaises(ValueError):

@@ -4,12 +4,11 @@ For "what is new since last time", "check my plan" or a round once a month. Also
 
 1. **What has happened.** Run `./plan backup`, and `./plan changes --since DATE` with the day after the last round, which is under "Last round" in `my-plan/about-me.md`. Without a date there, take 30 days back. It shows what the person (`person`) and you (`llm`) have added and changed. Learn from it: calls that were declined, and tasks that were dropped, say what does not suit them.
 2. **What they have chosen.** Open the page of the organiser for every call that is `interested`, `to-apply`, `to-attend` or `applied`, or that is `undecided` and closes within three months. Look for moved dates, calls that have opened, and new terms.
-   - An empty date or `description` can be filled in.
-   - A date that you set yourself can be corrected. See in `./plan history ID` that `actor` is `cli` for it, and write the old date in `notes`.
-   - A date that the person has set is theirs. Tell them, and change it only when they say yes.
+   - An empty date or `description` can be filled in with `save`.
+   - A date or a term that is there already is changed with `propose`, with the page where you saw it in `why`.
    - A date from last year becomes `confirmed` when this year's call is out.
 3. **What is new.** Follow `agents/searching.md` for the articles they are working on, with deadlines in the coming three to six months. Look also for the next edition of calls in the plan that they went to, applied for, or let pass. A call that they declined is worth a new look only if the time was what did not suit them. Add only what is not in the plan already, whatever its status. None is a fine result.
-4. **What moves in the articles.** If there is a manuscript and it has been changed since the last round, read it and compare with `status`, the open tasks and your suggestions. Follow `agents/manuscripts.md`. Do not tick off tasks: say which ones look done, and where in the text you see it. A suggestion of yours that is no longer needed can be removed with `"removed": true`.
+4. **What moves in the articles.** If there is a manuscript and it has been changed since the last round, read it and compare with `status`. Follow `agents/manuscripts.md`. Add no tasks and do not tick any off. If some look done, say which in the summary. A suggestion of yours that is no longer needed can be removed with `"removed": true`.
 5. **What waits.** Mention tasks with `waiting` that have been there for more than three weeks. Write no reminders to anyone unless they ask for a draft.
 6. **What only they know.** Ask at most five short questions, all in one message, and only about what the plan does not say:
    - An application that is `applied` and where `decision` has passed: how did it go?
@@ -19,7 +18,7 @@ For "what is new since last time", "check my plan" or a round once a month. Also
    Save what they answer, and nothing before that. What they say about what suits them goes under "What suits me" in `my-plan/about-me.md`. Add the heading if it is missing, and read it before every search. If the round ran by itself, put the questions last in your answer and leave the rest as it is.
 7. Write today's date under "Last round" in `my-plan/about-me.md`.
 
-Answer in this order, and leave out what is empty: what they have to do or decide first, with dates. What has changed. What is new, one line each with why it fits. What you could not check. Your questions. They see every change in the app as well, under "New from the LLM" in Plan.
+Answer in this order, and leave out what is empty: what they have to do or decide first, with dates, and how many changes wait to be approved in the app. What has changed. What is new, one line each with why it fits. What you could not check. Your questions. They see every change in the app as well, under "New from the LLM" in Plan.
 
 ## Every month by itself
 

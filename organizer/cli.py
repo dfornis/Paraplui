@@ -61,11 +61,13 @@ def main(argv=None):
     for action, help_text in (("show", "Show a record."), ("history", "Show the saved versions.")):
         commands.add_parser(action, help=help_text).add_argument("id")
     for action, help_text in (("preview", "Check a change and show the result without saving."),
+                              ("propose", "Suggest other values for what is there, with why. The person approves them in the app."),
                               ("save", "Save one change.")):
         command = commands.add_parser(action, help=help_text)
         command.add_argument("json", nargs="?", default="-",
                              help="A JSON object, @FILE to read it from a file, or - for standard input. A change needs id and version.")
-    command.add_argument("--force", action="store_true", help="Add it although there is a similar one.")
+        if action != "preview":
+            command.add_argument("--force", action="store_true", help="Go on although there is a similar one, or although the person has said no.")
     recent = commands.add_parser("changes", help="Show what has been added and changed, by the person and by you.")
     recent.add_argument("--since", default="", help="The first day, YYYY-MM-DD.")
     commands.add_parser("backup", help="Make a backup and check it.")
@@ -106,7 +108,8 @@ def main(argv=None):
             if old:
                 raise Problem("Here already as {0}: {1} ({2}, {3}). Update that record, or use save --force if it is another call.",
                               old["id"], old["title"], old.get("due") or "no deadline", old.get("status", ""))
-            result = store.preview(data) if args.command == "preview" else store.save(data, actor="cli")
+            result = (store.preview(data) if args.command == "preview" else
+                      store.propose(data, force=args.force) if args.command == "propose" else store.save(data, actor="cli"))
             if isinstance(result, dict) and gaps(result):
                 print("Note: no date for " + ", ".join(gaps(result)) + ". Look for it with the organiser, or say in notes that it is not given.",
                       file=sys.stderr)

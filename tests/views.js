@@ -70,19 +70,18 @@ run(`today=()=>'${day(0)}'`);
 
 // Plan
 let html=run('planPage()');has(html,'class="key hint"');lacks(html,'data-act="share"');
-has(html,'class="board"','Fullt manus','class="app conference"','>Rita tabellen &lt;b&gt;</span>','Fler artiklar (1)','Resebudget','Gemensam mapp','Kommande','Uppsala, deadline','Borttagna artiklar (1)','3 ansökningar');
+has(html,'class="board"','Fullt manus','class="app conference"','>Rita tabellen &lt;b&gt;</span>','Fler artiklar (1)','Resebudget','Gemensam mapp','Uppsala','Borttagna artiklar (1)');
 lacks(html,'Vad händer med priset?','Privat tanke','Nejkonferensen','Dold idé','>Sommarkursen','<b>','newpaper','class="key"','<h3>Konferenser');
 // A task without a date shows when its article is opened, and nowhere else in Plan
 lacks(html,'Sedan detta');
-assert.equal(run("coming().map(x=>x[1].id).join()"),'t1,c');
-// Applications that open soon are told as well
-run("find('c').opens='"+day(4)+"'");has(run('planPage()'),'Uppsala, ansökan öppnar','class="open"');run("delete find('c').opens");
+
 // The other articles lie under a line of their own, unless none has been chosen
 run('moreOpen=true');has(run('planPage()'),'Dold idé','newpaper');run('moreOpen=false');
 run("find('p').shared=false");html=run('planPage()');has(html,'Dold idé','Fullt manus','newpaper');lacks(html,'Fler artiklar');run("find('p').shared=true");
 // What is shown is chosen in the settings
-has(run('partTicks()'),'data-part="calls" checked','data-part="general" checked','data-part="near" checked');
-run("showing={near:false,general:false,calls:false}");html=run('planPage()');lacks(html,'class="near"','>Allmänna uppgifter<','Göm Uppsala i Plan');run('showing={}');
+has(run('partTicks()'),'data-part="calls" checked','data-part="general" checked');
+has(run('planPage()'),'id="rain"');lacks(run("showing={game:false};planPage()"),'id="rain"');
+run("showing={general:false,calls:false}");html=run('planPage()');lacks(html,'>Allmänna uppgifter<','Göm Uppsala i Plan');run('showing={}');
 run("find('c').hidden=true");lacks(run('planPage()'),'class="app conference"');has(run("unfoldedRows('p',500)"),'Visa Uppsala i Plan');run("find('c').hidden=false");
 run("find('s').status='applied'");
 assert.equal(run("collisions().join()"),'Uppsala krockar med Sommarkursen');
@@ -136,20 +135,17 @@ run('callsOpen=false');html=run('planPage()');has(html,'data-act="calls" aria-ex
 run('allCalls=true');has(run('planPage()'),'title="Göm Extra 0 i Plan"','Visa färre');run("allCalls=false;db=db.filter(r=>!/^x\\d/.test(r.id))");
 // An open task has a cross beside its date and nothing that the circle does already. An empty row has the buttons of a task
 run("opened.add('t')");html=run("taskLine({id:'t',kind:'task',title:'Rita',status:'half-done',due:addDays(3),articles:[],related:[],version:1})");
-has(html,'data-act="clear-date"','högerklicka för att bocka ur','data-set="waiting"');lacks(html,'data-set="status"');run("opened.delete('t')");
+has(html,'title="Ta bort uppgiften"','högerklicka för att bocka ur','data-value="t|waiting"','title="Väntar på någon annan"');lacks(html,'data-set="status"');run("opened.delete('t')");
 has(run("newTask('p')"),'data-act="newdate"','data-act="newnote"','data-act="newdone"');
 // Under Applications both answers that are a yes come under Active
 run("find('s').status='interested'");html=run('applyPage()');assert.ok(html.indexOf('Sommarkursen')<html.indexOf('Att ta ställning till</h3>'),'interested is active');run("find('s').status='undecided'");
-// A long list is folded, and what is late never pushes away what is coming
-const many=(gone,ahead)=>run(`shortNear([...Array(${gone})].map((_,i)=>[addDays(i-${gone})]).concat([...Array(${ahead})].map((_,i)=>[addDays(i)]))).map(([d])=>d<today()?'x':'-').join('')`);
-assert.deepEqual([many(2,3),many(9,30),many(20,4),many(0,40)],['xx---','xxx---------','xxxxxxxx----','------------']);
 // Without a deadline the day it opens is marked
 has(run("datedTrack({id:'x',kind:'grant',title:'Fond',opens:'"+day(9)+"'},500)"),'class="opn"');
 
 // An answer that should have come is told until the person says what it was
 run("saved=JSON.stringify(find('c'));Object.assign(find('c'),{status:'applied',due:'"+day(-60)+"',decision:'"+day(-8)+"'})");
-assert.ok(run("coming().some(([d,r,what])=>r.id==='c'&&what==='answer')"));has(run('planPage()'),'besked ');has(run("filter={kind:''};applyPage()"),'class="date late"');
-run("find('c').status='accepted'");assert.ok(!run("coming().some(([d,r,what])=>r.id==='c'&&what==='answer')"));run("Object.assign(find('c'),JSON.parse(saved));delete find('c').decision");
+has(run('planPage()'),'besked ');has(run("filter={kind:''};applyPage()"),'class="date late"');
+run("find('c').status='accepted'");assert.equal(run("unanswered(find('c'))"),false);run("Object.assign(find('c'),JSON.parse(saved));delete find('c').decision");
 // How long something has waited shows after a week, and never on a shared page
 run("Object.assign(find('t2'),{waiting:true,since:addDays(-20)});find('p').journals=[{name:'Testbladet',status:'submitted',date:addDays(-47)}]");
 html=run('planPage()');has(html,'Hos Testbladet','<em>sedan ');assert.equal(html.split('<em>sedan ').length,3);
@@ -158,6 +154,36 @@ run("delete find('t2').waiting;delete find('t2').since;delete find('p').journals
 // What the LLM found can be decided on in the list that tells of it
 run("news=['s','t3','c'].map(id=>({id,kind:find(id).kind,title:find(id).title,added:true,changed:{}}));panelId='news|new'");
 has(run('newsPanel()[1]'),'data-value="s|to-apply"','data-act="keep" data-value="t3"','data-set="status" data-id="c"');run("panelId='';news=[]");
+run('still=html=>html');
+// What the LLM proposes is shown before and after, and answered field by field
+run("find('p').proposed={status:{value:'Fullt manus, diskussionen klar',why:'Avsnitt 5 är skrivet.'}};find('t1').proposed={due:{value:'2027-03-31',why:'Du skrev mars.'},month:{value:true,why:'Du skrev mars.'}};find('c').proposed={start:{value:addDays(90),why:'Flyttad'},end:{value:addDays(92),why:'Flyttad'},notes:{value:'Nytt <b>',why:'Ny sida'}}");
+html=run("panelId='news|new';newsPanel()[1]");has(html,'Att godkänna','data-act="approve-all"','Fullt manus<ins>, diskussionen klar</ins>','Avsnitt 5 är skrivet.','data-value="t1|due,month"','<ins>mars','data-value="c|start,end"','data-value="c|notes"','Nytt &lt;b&gt;');
+has(run('newsLine()'),'4 ändringar att godkänna');has(run("pageId='p';paperPage()"),'data-act="approve"','data-value="p|status"','data-value="t1|due,month"');has(run("appPanel(find('c'))[1]"),'data-value="c|notes"');lacks(run("shareBody('p')+shareBody('plan')"),'diskussionen klar','Flyttad');
+assert.equal(run("JSON.stringify(answered(find('c'),['start','end'],true))"),JSON.stringify({start:day(90),end:day(92),proposed:{notes:{value:'Nytt <b>',why:'Ny sida'}}}));
+assert.equal(run("JSON.stringify(answered(find('p'),['status'],false))"),'{"proposed":{}}');
+assert.equal(run("compare('ett två tre','ett fyra tre')"),'ett <del>två</del> <ins>fyra</ins> tre');assert.equal(run("compare('','nytt')+compare('samma','samma')"),'<ins>nytt</ins>samma');
+const long=Array.from({length:60},(_,i)=>'ord'+i).join(' ');has(run(`compare('${long} slut','${long} början')`),' … ',' <del>slut</del>');
+run("panelId=pageId='';for(const r of db)delete r.proposed");
+// A task for later stays out of Plan until the application is answered
+run("db.push({id:'l1',kind:'task',title:'Boka tåget dit',status:'todo',due:addDays(12),articles:[],related:['c'],after:'c',outcome:'yes'},{id:'l2',kind:'task',title:'Sök nästa i stället',status:'todo',articles:[],related:['c'],after:'c',outcome:'no'})");
+const inPlanNow=()=>['Boka tåget dit','Sök nästa'].map(t=>Number(run("unfolded.add('p');planPage()").includes(t))).join('');
+assert.equal(inPlanNow(),'00');
+html=run("appPanel(find('c'))[1]");has(html,'Blir aktuellt senare','Boka tåget dit','<small>Om det blir ja</small>','<small>Om det blir nej</small>','data-after="yes"');
+run("opened.add('l1')");has(run("appPanel(find('c'))[1]"),'data-act="wake"','data-value="l1|deadline"');run("opened.delete('l1')");
+lacks(run("opened.add('t5');commonPage()"),'data-after=','data-act="wake"');run("opened.delete('t5')");lacks(run("appPanel(find('g'))[1]"),'data-after="yes"');
+run("saved=find('c').status;find('c').status='accepted'");assert.equal(inPlanNow(),'10');run("find('c').status='rejected'");assert.equal(run("openTasks([find('l1'),find('l2')]).map(t=>t.id).join()+afterText(find('l1'))"),'l2Behövs inte längre: Uppsala');
+run("find('c').status=saved;unfolded.delete('p');db=db.filter(r=>!/^l\\d$/.test(r.id))");
+// Tasks have their names on the timeline as long as there is room, then they are dots
+{const names=n=>run(`(track([],[],1400,Array.from({length:${n}},(_,i)=>({id:'e'+i,kind:'task',title:'Uppgift nummer '+i,status:'todo',due:addDays(30+i),articles:[],related:[]}))).match(/class="name /g)||[]).length`);
+ assert.equal(names(5),5);assert.equal(names(9),6);}
+// Where a task belongs is changed in the window, not in Plan
+run("opened.add('t1');unfolded.add('p')");lacks(run('planPage()'),'Hör till');has(run('planPage()'),'data-value="t1|deadline"');has(run("pageId='p';paperPage()"),'Hör till');run("pageId='';opened.delete('t1');unfolded.delete('p')");
+// A task can be a deadline, with the mark and the name that the deadline of an application has
+run("db.push(...[1,2,3,4].map(n=>({id:'d'+n,kind:'task',title:n<4?'Steg '+n:'Specialnumret',status:'todo',due:addDays(20+n*20),deadline:n===4,articles:['p'],related:[],version:1})))");
+html=run("articleLane(find('p'),1400)");has(html,'>Specialnumret</span>','class="due"');
+assert.equal(run("datedTrack(find('d4'),1400).includes('class=\"due\"')&&!datedTrack(find('d1'),1400).includes('class=\"due\"')"),true);
+assert.equal(run("inCalendar={deadlines:true};calendarEvents().filter(e=>/^d\\d/.test(e.key)).map(e=>e.key).join()"),'d4-task');
+run("inCalendar={};db=db.filter(r=>!/^d\\d$/.test(r.id))");
 // Links that open an LLM carry the folder and the text, and nothing without a folder
 assert.equal(run("withLLM('Hej')"),'');has(run("path='/a b/å';withLLM('Gör & hej')"),'claude://code/new?q=G%C3%B6r%20%26%20hej&amp;folder=%2Fa%20b%2F%C3%A5','codex://new?prompt=');run("path=''");
 // Only what is chosen goes to the calendar
@@ -167,7 +193,6 @@ assert.equal(run("inCalendar={dated:true};calendarEvents().map(e=>e.title).join(
 run("find('c').status='to-attend'");assert.deepEqual(run("inCalendar={trips:true,deadlines:true};calendarEvents().map(e=>[e.key,e.start,e.end].join()).join()"),['c-trip',day(100),day(103)].join());
 run("find('c').status='to-apply';inCalendar={}");
 
-run('still=html=>html');
 // A last day that went by is told until it is answered, but never on a shared page
 run("saved=JSON.stringify(find('c'));Object.assign(find('c'),{due:'"+day(-30)+"',start:'"+day(-5)+"',end:'"+day(-2)+"'})");
 assert.equal(run("missed(find('c'))&&!finished(find('c'))"),true);
@@ -182,7 +207,7 @@ has(html.replace(/title="[^"]*"/,''),run(`pretty('${day(6)}')`));
 // Journals: a revision has a last day, and the article follows
 run(`find('p').journals=[{name:'Tidskrift A',status:'revision',date:'${day(14)}',url:''},{name:'Tidskrift B',status:'rejected',url:''}]`);
 has(run('planPage()'),'Revidering: Tidskrift A');
-has(run("shareBody('p')"),'Revideras för: Tidskrift A');lacks(run("shareBody('p')"),'klar senast','Tidskrift B');
+has(run("shareBody('p')"),'Tidskrift A (Revidering)');lacks(run("shareBody('p')"),'klar senast','Tidskrift B');
 assert.equal(run("JSON.stringify([stageAfter(find('p'),find('p').journals,'revision'),stageAfter({stage:'with-journal'},[{status:'rejected'}],'rejected'),stageAfter({stage:'idea'},[{status:'considered'}],'considered')])"),'[{"stage":"with-journal"},{"stage":"in-progress"},{}]');
 run("find('p').journals=[]");
 
@@ -193,7 +218,7 @@ assert.equal(past,'["x","Abc"]');
 // What leaves the computer: no tasks, notes, documents, refusals or hidden applications
 for(const id of ['plan','p']){
   html=run(`shareBody('${id}')`);
-  has(html,'Vad händer med priset?','Ska söka: Uppsala','Fullt manus');
+  has(html,'Vad händer med priset?','Uppsala (Ska söka)','<p>Pågår</p>','Fullt manus');
   lacks(html,'Rita tabellen','Privat tanke','Nejkonferensen','Manus','Resebudget','Dold idé','Sommarkursen','krockar');
 }
 has(run('logo()'),'data-act="weather"','Ta fram solen','class="rain"','class="sun"','class="marks"');has(run('sunny=true;logo()'),'class="logo sunny"','Fäll upp paraplyet');run('sunny=false');
@@ -206,16 +231,39 @@ has(run("sharePanel('p').join('')"),'data-piece="notes" data-id="p" checked','da
 run("included={};delete find('p').coauthors");
 // An idea with a long text: everything in the window over the timeline and on its own page
 run("Object.assign(find('q'),{shared:true,description:'Inledningen.\\n\\nMetod\\nMetoden i detalj.',journals:[{name:'Tidskrift A',status:'considered',url:'https://example.org'},{name:'Nejtidskriften',status:'rejected',url:''}]})");
-html=run("shareBody('plan')");has(html,'<p>Inledningen.</p>','>Idé<','class="item"','<dialog class="window"','class="whole"','class="here">Idé<','Metoden i detalj.','Tänkbar tidskrift: Tidskrift A');lacks(html,'Nejtidskriften','example.org');
+html=run("shareBody('plan')");has(html,'<p>Inledningen.</p>','>Idé<','class="item"','<dialog class="window"','class="whole"','<p>Idé</p>','Metoden i detalj.','Tidskrift A (Tänkbar)');lacks(html,'Nejtidskriften','example.org');
 html=run("shareBody('q')");has(html,'<h3>Metod</h3>','Metoden i detalj.','Tidskrifter','Tidskrift A');lacks(html,'Nejtidskriften');
 html=run("planPage()");has(html,'Dold idé');lacks(html,'Inledningen.');
 has(run("pageId='q';paperPage()"),'Nejtidskriften','data-journal="1"','newjournal');
 run("Object.assign(find('q'),{shared:false,description:'',journals:[]})");
 run("find('c').hidden=true");lacks(run("shareBody('plan')")+run("shareBody('p')"),'Uppsala');run("find('c').hidden=false");
 
+// What is only considered comes along when it is ticked, apart from what is decided
+{const kept=run('JSON.stringify(db)');
+ run(`db.push(...[['v1','Tankekonferensen','p',{due:'${day(30)}'}],['v2','Fristående mötet','',{due:'${day(40)}'}],['v3','Dolda mötet','p',{hidden:true}],['v4','Datumlösa mötet','',{}]].map(([id,title,paper,more])=>({id,kind:'conference',title,status:'interested',paper,articles:[],related:[],version:1,...more})))`);
+ lacks(run("shareBody('plan')+shareBody('p')"),'Tankekonferensen','Fristående','Dolda mötet','Datumlösa','Övervägs');
+ run("includePiece('plan','considering',true);includePiece('p','considering',true)");
+ html=run("shareBody('plan')");has(html,'<h3>Övervägs</h3>','Tankekonferensen (Intresserad), deadline','conference faint"','<small>Fristående mötet</small>','<small>Datumlösa mötet, utan datum</small>');lacks(html,'Dolda mötet','Nejkonferensen');
+ html=run("shareBody('p')");has(html,'Tankekonferensen (Intresserad)');lacks(html,'Fristående','Datumlösa','Dolda mötet');
+ run('included={};db='+kept);}
+
+// What was sent already can be marked so at once in the window
+{const kept=run('JSON.stringify(db)');
+ run("db.push({id:'w',kind:'grant',title:'Skickad',status:'interested',articles:[],related:[],version:1})");
+ has(run("appPanel(find('w'))[1]"),'data-value="w|applied"');lacks(run('applyPage()'),'data-value="w|applied"');has(run('applyPage()'),'<option value="applied"');
+ run('db='+kept);}
+
 // The empty plan: how to use an LLM, and the ordinary fields. It gives way to the plan, and comes back only when all is gone.
 run("full=db;db=[];view='plan';folder='~/paraplui'");
 assert.equal(run('welcoming()'),true);
+// What waits is never said to be decided, and why a call fits is told on its line
+{const kept=run('JSON.stringify(db)');
+ run(`db=[{id:'k',kind:'conference',title:'Bestämd',status:'to-apply',due:'${day(20)}'},{id:'l',kind:'grant',title:'Väntande bidrag',status:'undecided',due:'${day(30)}',related:['k']}].map(r=>({articles:[],related:[],...r}))`);
+ let page=run('applyPage()');lacks(page,'Du har tagit ställning till allt','Att ta ställning till');has(page,'sub unanswered');
+ run("db.push({id:'m',kind:'conference',title:'Utan datum',status:'undecided',articles:[],related:[],description:'Ett möte.',notes:'Kostar: 1\\nVarför: en session om ljud.'})");
+ page=run('applyPage()');has(page,'Att ta ställning till','Utan datum','<span class="why">en session om ljud.</span>');lacks(page,'Du har tagit ställning till allt','data-fold="loose"');
+ run("find('m').notes='';find('l').status=find('m').status='declined'");has(run('applyPage()'),'Du har tagit ställning till allt');
+ run('db='+kept);}
 html=run('welcomePage()');has(html,'id="newpaper"','id="quickadd"','newtask','~/paraplui','<li>');lacks(html,'Visa planen');has(html,'data-act="example"');
 run("db=full");assert.equal(run('welcoming()'),false);
 run('greeting=true');assert.equal(run('welcoming()'),true);has(run('welcomePage()'),'Prisstudie','Uppsala','Rita tabellen &lt;b&gt;','Visa planen');

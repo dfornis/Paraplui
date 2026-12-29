@@ -97,6 +97,18 @@ async function speak(chosen){
  try{localStorage.setItem('phd-language',chosen)}catch{}
  location.reload();
 }
+// The details of a task unfold under it, and the lines below glide along. Pressed again on the way, it turns.
+function toggleTask(id){
+ const open=!opened.has(id),row=()=>inTop(`.task[data-order="${CSS.escape(id)}"]`),time={duration:220,easing:'cubic-bezier(.3,.1,.2,1)',fill:open?'none':'forwards'};
+ open?opened.add(id):opened.delete(id);
+ if(open)render();
+ const box=row()?.querySelector('.more');
+ if(!box||calm())return render();
+ const shut={height:'0px',paddingBottom:'0px',opacity:0},full={height:box.offsetHeight+'px',paddingBottom:getComputedStyle(box).paddingBottom,opacity:1};
+ box.style.overflow='hidden';
+ row().querySelector('.arrow svg').animate({rotate:open?['0deg','90deg']:['90deg','0deg']},time);
+ box.animate(open?[shut,full]:[full,shut],time).onfinish=()=>{box.style.overflow='';if(!open&&box.isConnected&&!opened.has(id))settle()};
+}
 const focusKey=el=>!el||el===document.body?'':el.id?'#'+CSS.escape(el.id):
  ['act','set','field','visible','part','calendar','apply','trip','journal','day'].filter(k=>el.dataset[k]).map(k=>`[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('')+
  ['value','id'].filter(k=>el.dataset[k]!==undefined).map(k=>`[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('');
@@ -113,7 +125,7 @@ function render(){
  $('#main').className=view;
  $('#main').innerHTML=exampleBar()+{plan:planPage,apply:applyPage}[view]();
  if(pageId)sheet.querySelector('.content').innerHTML=pageId==='common'?commonPage():paperPage();
- placeStrip();
+ placeStrip();ride.place();
  if(panelId)drawPanel();
  for(const d of document.querySelectorAll('details'))if(folds.includes(foldKey(d)))d.open=true;
  if(scrolled)document.querySelector('.pickers[open]>div')?.scrollTo?.(0,scrolled);
@@ -211,7 +223,7 @@ async function saveTask(form){
      return form.made=await addDocument('',{url:whole,title:wrote.replace(url,'').trim()||await nameOf(whole)});
    }
    const parent=find(id);
-   form.made=await save({kind:'task',title,due,status:'todo',...(month?{month}:{}),...(startsWith(title,everyWord('waiting'))?{waiting:true}:{}),articles:parent?.kind==='article'?[id]:[],related:parent&&parent.kind!=='article'?[id]:[]});
+   form.made=await save({kind:'task',title,due,status:'todo',...(month?{month}:{}),...(startsWith(title,everyWord('waiting'))?{waiting:true}:{}),...(startsWith(title,['deadline'])?{deadline:true}:{}),...(form.dataset.after?{after:id,outcome:form.dataset.after}:{}),articles:parent?.kind==='article'?[id]:[],related:parent&&parent.kind!=='article'?[id]:[]});
  }catch(error){field.value=wrote;throw error}
  // A date read from the text can always be taken back, with the text as it was written.
  if(due)toast(tr('Date: {0}',month?dueText(form.made):pretty(due,{weekday:'long',day:'numeric',month:'long'})),()=>change(form.made.id,{title:wrote,due:''}));
@@ -259,7 +271,7 @@ const actions={
  revert:async v=>{const [id,key,i]=v.split('|'),text=earlier[Number(i)].text;closePanel(false);await changeWithUndo(id,{[key]:text},tr('The earlier version is back'))},
  backup:async()=>{await request('backup',{});toast(tr('A backup has been saved in the folder my-plan/backups.'))},
  unfold:toggleRow,share:v=>showPanel(v,'share'),preview:previewShare,file:saveFile,
- slide:v=>slide(Number(v)),others:toggleMore,calls:toggleCalls,allnear:()=>{allNear=!allNear;render()},allcalls:()=>{allCalls=!allCalls;render()},
+ slide:v=>slide(Number(v)),others:toggleMore,calls:toggleCalls,allcalls:()=>{allCalls=!allCalls;unroll()},
  select:v=>{const r=find(v),back=!r.shared;return changeWithUndo(v,{shared:back},tr(back?'Pinned to the top: {0}':'No longer at the top: {0}',r.title))},kind:v=>{filter.kind=v;render();appear($('.apps'))},
  stage:v=>change(pageId,{stage:v}),
  // The first press says half done, the second done, and one more opens the task again.
@@ -273,13 +285,24 @@ const actions={
  },
  readall:v=>{readAll.has(v)?readAll.delete(v):readAll.add(v);render()},
  untrip:v=>{const [g,trip]=v.split('|');return changeWithUndo(g,{related:find(g).related.filter(x=>x!==trip)},tr('Unlinked: {0}',find(g).title))},
+ approve:approve,refuse:refuse,'approve-all':approveAll,
  news:()=>openNews(),recent:()=>openNews(true),example:startExample,'leave-example':leaveExample,
- more:v=>{opened.has(v)?opened.delete(v):opened.add(v);render()},
+ more:toggleTask,
  'clear-date':v=>changeWithUndo(v,{due:'',...(find(v).month?{month:false}:{})},tr('No date: {0}',find(v).title)),
- date:(v,b)=>{b.outerHTML=dateField(find(v),'due',tr('Date'));const el=[...(topmost()||document).querySelectorAll('input[type=date].inline')].find(i=>i.dataset.id===v&&i.dataset.field==='due'&&i.closest('.task'));el.focus({preventScroll:true});try{el.showPicker()}catch{}},
+ // A date that is there can be taken away where it is changed.
+ date:(v,b)=>{const r=find(v);b.outerHTML=dateField(r,'due',tr('Date'))+(r.due?act(icon('close',11),'clear-date',v,'mini',tr('Remove the date')):'');const el=[...(topmost()||document).querySelectorAll('input[type=date].inline')].find(i=>i.dataset.id===v&&i.dataset.field==='due'&&i.closest('.task'));el.focus({preventScroll:true});try{el.showPicker()}catch{}},
  // A new row has the same buttons as a task. They save it first.
  newdone:async(v,b)=>{await written(b);inTop('#'+CSS.escape('newtask-'+v))?.focus({preventScroll:true})},
  newdate:async(v,b)=>{const made=await written(b),button=made&&inTop(`[data-act=date][data-value="${CSS.escape(made.id)}"]`);if(button)actions.date(made.id,button)},
+ newdeadline:async(v,b)=>{const made=await written(b);if(made?.kind==='task')await actions.flag(made.id+'|deadline')},
+ // A deadline without a date is asked for one at once.
+ flag:async v=>{
+   const [id,key]=v.split('|'),r=find(id),on=!r[key];
+   await change(id,{[key]:on});
+   const button=on&&key==='deadline'&&!r.due&&inTop(`[data-act=date][data-value="${CSS.escape(id)}"]`);
+   if(button)actions.date(id,button);
+ },
+ wake:v=>changeWithUndo(v,{after:'',outcome:''},tr('Shown at once: {0}',find(v).title)),
  newnote:async(v,b)=>{const made=await written(b);if(!made)return;opened.add(made.id);render();inTop(`[data-field=notes][data-id="${CSS.escape(made.id)}"]`)?.focus({preventScroll:true})},
  answer:async v=>{
    const [id,status]=v.split('|'),r=find(id);
@@ -353,6 +376,18 @@ document.addEventListener('change',async e=>{
    if(attach&&el.value){const r=find(el.value),key=find(attach).kind==='article'?'articles':'related';await change(r.id,{[key]:[...r[key],attach]})}
  }catch(error){report(error);render()}
 });
+async function addCall(made,named){
+ const written=$('#quickadd-title').value;
+ // Emptied first, since what is written in a field is kept when the page is drawn again.
+ $('#quickadd-title').value='';
+ try{
+   const saved=await save(made);
+   if(!saved)return;
+   toast(tr('Added: {0}',made.title));
+   if(named)$('#quickadd-title').focus();
+   else{showPanel(saved.id);const el=panel.querySelector('.headline');el.focus();el.select()}
+ }catch(error){$('#quickadd-title').value=written;report(error)}
+}
 document.addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.target,f=form.elements;
@@ -386,12 +421,11 @@ document.addEventListener('submit',async e=>{
      if(!url&&!name)return f.title.focus();
      const title=name||await nameOf(url);
      const twin=db.find(r=>opp(r)&&active(r)&&(r.title.toLowerCase()===title.toLowerCase()||url&&r.url===url));
-     if(twin&&!confirm(twin.due?tr('{0} is here already, with the deadline {1}. Add it anyway?',twin.title,pretty(twin.due)):tr('{0} is here already. Add it anyway?',twin.title)))return;
      // To write something down is not to decide on it.
-     const saved=await save({kind:f.kind.value,title,url,due:f.due.value,status:'undecided'});
-     if(!saved)return;
-     toast(tr('Added: {0}',title));
-     if(!name){showPanel(saved.id);const el=panel.querySelector('.headline');el.focus();el.select()}else $('#quickadd-title').focus();
+     const made={kind:f.kind.value,title,url,due:f.due.value,status:'undecided'};
+     // The window on a Mac shows no questions from the browser, so this one is asked in the message.
+     if(twin)return toast(twin.due?tr('{0} is here already, with the deadline {1}.',twin.title,pretty(twin.due)):tr('{0} is here already.',twin.title),()=>addCall(made,name),tr('Add it anyway'));
+     await addCall(made,name);
    }
  }catch(error){report(error)}
 });

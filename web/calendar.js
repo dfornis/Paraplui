@@ -16,7 +16,7 @@ function calendarEvents(){
    for(const a of of('article'))for(const j of revisions(a))add(a,'revision',j.title,j.due);
  }
  if(inCalendar.trips)for(const r of db.filter(r=>opp(r)&&active(r)&&['to-attend','accepted'].includes(r.status)&&r.start))add(r,'trip',r.title,r.start,r.end||r.start);
- if(inCalendar.dated)for(const t of openTasks(db.filter(r=>r.kind==='task'&&r.due&&!r.month)))add(t,'task',t.title,t.due);
+ for(const t of openTasks(db.filter(r=>r.kind==='task'&&r.due&&!r.month&&(inCalendar.dated||r.deadline&&inCalendar.deadlines))))add(t,'task',t.title,t.due);
  return list;
 }
 // Sent a moment after the last change, and only when something in it is new.

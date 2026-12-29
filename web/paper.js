@@ -2,23 +2,28 @@
 /* The window with everything about an article, and the one for what belongs to no article. */
 const opened=new Set();
 const place=r=>r.root?[roots[r.root],r.path].filter(Boolean).join(' / '):r.url||'';
+// What a task is, as a sign that is pressed. It is the same sign that the plan is drawn with.
+const flag=(r,key,name,sign=key)=>`<button type="button" class="mini flag" data-act="flag" data-value="${esc(r.id+'|'+key)}" aria-pressed="${!!r[key]}" title="${esc(name)}" aria-label="${esc(name)}">${icon(sign,16)}</button>`;
+// In Plan the row lies under its article already, so where it belongs is changed in the window only.
 function taskLine(r,time=''){
  const more=opened.has(r.id);
  return `<div class="sortable task ${time?'s':''}" data-order="${esc(r.id)}"><div class="line">${grip(r)}${check(r)}${field(r,'title',tr('Task'),'one')}
  ${r.notes&&!more?act(icon('notes',13),'more',r.id,'mini',tr('Show the note')):''}
- ${r.due?act(dueText(r),'date',r.id,'when '+late(r.due),tr('Change the date')):act(tr('date'),'date',r.id,'when quiet',tr('Add a date'))}${r.due&&more?act(icon('close',11),'clear-date',r.id,'mini',tr('Remove the date')):''}
- ${act(icon('dots',14),'more',r.id,'mini'+(more?' on':''),tr(more?'Close the details':'Details'))}</div>
- ${more?`<div class="more">${field(r,'notes',tr('A note on the task'))}<div class="bar"><label>${tr('Belongs to')} ${choose(r,'paper',tr('Belongs to'),homes(),home(r))}</label><label><input type="checkbox" data-set="waiting" data-id="${esc(r.id)}" ${r.waiting?'checked':''}>${tr('Waiting for someone else')}</label><span class="grow"></span>${act(tr('Remove the task'),'remove',r.id,'link danger')}</div></div>`:''}${time}</div>`;
+ ${r.due?act((r.deadline?'<i class="due"></i>':'')+dueText(r),'date',r.id,'when '+late(r.due),tr('Change the date')):act(tr('date'),'date',r.id,'when quiet',tr('Add a date'))}
+ ${act(icon('next',13),'more',r.id,'mini arrow'+(more?' on':''),tr(more?'Close the details':'Details'))}</div>
+ ${more?`<div class="more">${field(r,'notes',tr('A note on the task'))}<div class="bar">${time?'':`<label>${tr('Belongs to')} ${choose(r,'paper',tr('Belongs to'),homes(),home(r))}</label>`}${flag(r,'deadline',tr('Deadline'))}${flag(r,'waiting',tr('Waiting for someone else'),'wait')}${sleeping(r)?act(tr('Show now'),'wake',r.id,'link'):''}<span class="grow"></span>${act(icon('trash',14),'remove',r.id,'mini',tr('Remove the task'))}</div></div>`:''}${time}</div>`;
 }
-const newTask=(parent,hint=tr('Write a task, with a date if you like: read the draft 28 Jan'))=>`<form class="newtask line" data-parent="${esc(parent)}">${icon('plus',13)}<input id="newtask-${esc(parent)}" name="title" placeholder="${esc(hint)}" aria-label="${esc(tr('New task'))}" autocomplete="off"><span class="new">${act(tr('date'),'newdate',parent,'when',tr('Add a date'))}${act(icon('notes',13),'newnote',parent,'mini',tr('Add a note'))}${act(icon('check',14),'newdone',parent,'mini',tr('Save the task'))}</span></form>`;
-const ideaLine=r=>`<div class="line pale"><span class="grow">${esc(r.title)}${r.notes?`<small>${esc(r.notes)}</small>`:''}</span><small class="mark">${tr('suggestion')}</small><time>${dueText(r)}</time><span class="answer">${act(tr('Keep'),'keep',r.id,'link')}${act(tr('Drop'),'remove',r.id,'link')}</span></div>`;
+const newTask=(parent,hint=tr('E.g. “read the draft 28 Jan”'),after='')=>`<form class="newtask line" data-parent="${esc(parent)}" ${after?`data-after="${after}"`:''}>${icon('plus',13)}<input id="newtask-${esc(parent)}${after&&'-'+after}" name="title" placeholder="${esc(hint)}" aria-label="${esc(tr('New task'))}" autocomplete="off"><span class="new">${act(tr('date'),'newdate',parent,'when',tr('Add a date'))}${act(icon('deadline',14),'newdeadline',parent,'mini',tr('Save as a deadline'))}${act(icon('notes',13),'newnote',parent,'mini',tr('Add a note'))}${act(icon('check',14),'newdone',parent+(after&&'-'+after),'mini',tr('Save the task'))}</span></form>`;
+const ideaLine=r=>`<div class="line pale"><span class="grow">${esc(r.title)}${find(r.after)?`<small>${esc(afterText(r))}</small>`:''}${r.notes?`<small>${esc(r.notes)}</small>`:''}</span><small class="mark">${tr('suggestion')}</small><time>${dueText(r)}</time><span class="answer">${act(tr('Keep'),'keep',r.id,'link')}${act(tr('Drop'),'remove',r.id,'link')}</span></div>`;
 const back=(key,name,list,action,text)=>list.length?`<details class="fold" data-fold="${key}"><summary>${name} (${list.length})</summary>${list.map(r=>`<div class="line"><span class="grow">${esc(r.title)}</span>${act(text,action,r.id,'link')}</div>`).join('')}</details>`:'';
 // Removed tasks lie last in the window, out of the way.
 const goneTasks=rows=>back('gone',tr('Removed tasks'),rows.filter(r=>!active(r)),'restore',tr('Restore'));
 function tasksBlock(rows,parent){
- const open=openTasks(rows),ideas=rows.filter(proposal),ready=rows.filter(done);
+ const open=openTasks(rows),later=laterTasks(rows),call=find(parent),ideas=rows.filter(proposal),ready=rows.filter(done);
  return `<section><h3>${tr('Tasks')}</h3><div>${open.map(r=>taskLine(r)).join('')}</div>
  ${newTask(parent)}
+ ${later.length?`<h4>${tr('For later')}</h4>${later.map(r=>`<div class="later">${taskLine(r)}<small>${esc(afterText(r,parent))}</small></div>`).join('')}`:''}
+ ${call&&chosen(call)&&!outcomeOf(call)?newTask(parent,tr('Write a task for later, if it is a yes'),'yes'):''}
  ${ideas.length?`<h4>${tr('Suggestions')}</h4>${ideas.map(ideaLine).join('')}`:''}
  ${back('done',tr('Done'),ready,'tick',tr('Open again'))}</section>`;
 }
@@ -63,7 +68,7 @@ document.addEventListener('focusin',e=>{
 });
 function paperPage(){
  const r=find(pageId),draft=find(r.manuscript);
- return `<div class="sheetbar">${field(r,'title',tr('Title'),'one headline')}${act(icon('close'),'leave','','mini',tr('Close'))}</div><div class="whole-page">
+ return `<div class="sheetbar">${field(r,'title',tr('Title'),'one headline')}${act(icon('close'),'leave','','mini',tr('Close'))}</div><div class="whole-page">${asksBlock(r,tasksOf(r.id))}
  <div class="two state"><div class="bar"><span class="seg">${steps.map(s=>`<button type="button" data-act="stage" data-value="${s}" aria-pressed="${stageOf(r)===s}">${stageNames[s]}</button>`).join('')}</span>${field(r,'status',tr('Where does it stand, in your own words?'),'one grow')}</div>
  <div class="bar"><label><input type="checkbox" data-set="shared" data-id="${esc(r.id)}" ${r.shared?'checked':''}>${tr('Pin to the top of Plan')}</label><span class="grow"></span>${act(tr('Share'),'share',r.id,'link')}</div></div>
  <div class="two"><div>${aboutBlock(r)}
@@ -106,7 +111,7 @@ const versionsPanel=(r,key)=>[`<h1>${tr('Earlier versions')}</h1>`,`<p class="so
 /* Windows for a document and for choosing the current draft. The first part is the heading. */
 const pinTick=r=>`<label><input type="checkbox" data-set="pinned" data-id="${esc(r.id)}" ${r.pinned?'checked':''}>${tr('Show in Plan')}</label>`;
 function docPanel(r){
- return [field(r,'title',tr('Name'),'one headline'),`<div class="bar">${r.root?act(tr('Open'),'open',r.id)+act(system==='mac'?tr('Show in Finder'):tr('Show in the folder'),'reveal',r.id):r.url?openDoc(r,tr('Open the link'),'btn'):''}${pinTick(r)}</div>
+ return [field(r,'title',tr('Name'),'one headline'),`${asksBlock(r)}<div class="bar">${r.root?act(tr('Open'),'open',r.id)+act(system==='mac'?tr('Show in Finder'):tr('Show in the folder'),'reveal',r.id):r.url?openDoc(r,tr('Open the link'),'btn'):''}${pinTick(r)}</div>
  <h3>${tr('Location')}</h3>${r.root?`<p>${esc(place(r))}</p>`:field(r,'url','https://','one')}<h3>${tr('Note')}</h3>${field(r,'notes',tr('What is this?'))}
  <h3>${tr('Belongs to')}</h3>${ticks(r)}${act(tr('Remove the document from the plan'),'remove',r.id,'link danger last')}<small>${tr('The file itself stays where it is.')}</small>`];
 }

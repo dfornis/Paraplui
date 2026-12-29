@@ -42,6 +42,11 @@ class CliTests(unittest.TestCase):
         self.assertIn(saved["id"], self.run_cli("save", record, fails=True))
         self.assertEqual(len(store.state()), 3)
 
+    def test_a_change_is_proposed_with_why(self):
+        item = self.run_cli("propose", {"id": "c", "version": 1, "due": "2027-02-15", "why": "Flyttad"})
+        self.assertEqual((item["due"], item["proposed"]["due"]["value"]), ("2027-02-01", "2027-02-15"))
+        self.assertIn("why", self.run_cli("propose", {"id": "c", "version": 2, "due": "2027-02-16"}, fails=True))
+
     def test_missing_dates_are_pointed_out(self):
         record = {"kind": "grant", "title": "Teststiftelsen", "due": "2027-03-01"}
         self.assertEqual(cli.gaps(record), ["opens", "decision"])

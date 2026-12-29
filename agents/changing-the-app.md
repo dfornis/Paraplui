@@ -26,6 +26,9 @@ It needs Python 3.9 or later and no packages. `python3 -m organizer.server --ope
 - Four text sizes, set at the top of `web/style.css`: details, text, headings and the name of a window. Small text and dense rows, so that the whole plan can be seen at 100 percent zoom. What is seldom needed shows when a row is pointed at.
 - `web/welcome.js` is the empty plan. It uses the same fields as the rest of the app. `web/example.js` is a made-up plan that lives in the window only and never reaches the server. When something new can be seen in Plan, let the example show it.
 - `web/news.js` tells what was saved from the command line since the person last looked.
+- What the LLM wants to change is kept in the record as `proposed: {field: {value, why}}` until the person answers. `web/news.js` draws it, and `store.py` drops a proposal when the field says the same.
+- A task with `after` waits for an application, an article or a task. `sleeping` in `web/app.js` decides, and nothing is saved when it wakes.
+- `web/game.js` is a small game under the plan, where the umbrella is ridden over hills. It is drawn on a canvas that is put back after every render, stands still until it is pointed at, knows nothing of the plan, and can be hidden in the settings.
 - `web/calendar.js` decides which dates go to Calendar, and `mac/Calendar.m` writes them, to a calendar of its own and never to another. Nothing is read back.
 - What is removed or chosen can always be undone.
 - Write every text as `tr('Text in English')`, with `{0}` for values and `count(n,'{0} task','{0} tasks')` for numbers, and add it to every file in `web/languages/`. Errors from the server are `Problem("Text {0}", value)` and are translated in the same files. Never save a translated word in the plan: save a code.
@@ -35,7 +38,7 @@ It needs Python 3.9 or later and no packages. `python3 -m organizer.server --ope
 - Python 3.9 and plain JavaScript, with no packages and no build step.
 - The interface and the command line share the validation in `organizer/store.py`. No SQL elsewhere.
 - The server listens to 127.0.0.1 only. Keep the checks of host, origin and header. Open only documents that are in the plan, and never with shell commands built from text.
-- Shared pages are made in `web/share.js` and saved as files by `organizer/share.py`. Nothing is sent or published. Tasks, notes and co-authors are in them only when the person has ticked that under Share. They never contain suggestions, notes on tasks, documents, rejections or hidden applications. A file is not encrypted. It lies in `my-plan/shared/`, and must work alone and without scripts.
+- Shared pages are made in `web/share.js` and saved as files by `organizer/share.py`. Nothing is sent or published. Tasks, notes, co-authors and applications that are only being considered are in them only when the person has ticked that under Share. They never contain suggestions, notes on tasks, documents, rejections or hidden applications. A file is not encrypted. It lies in `my-plan/shared/`, and must work alone and without scripts.
 
 ## Tests
 

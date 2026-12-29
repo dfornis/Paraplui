@@ -3,7 +3,7 @@
    in languages/ with the English text to the left. {0} and {1} are filled in, and may trade places. */
 const languages={en:{name:'English',locale:'en-GB',today:['today'],tomorrow:['tomorrow'],on:['on','by','this'],
  // "In February" is a whole month, and a task that begins like this lies with someone else.
- during:['in','during','by'],waiting:['waiting for','awaiting'],
+ during:['in','during','by'],waiting:['waiting for','awaiting'],why:['why:'],
  // "Every Friday" is not one plain day, and "Chapter 3/4" is a place in a text.
  // The words around a date that say nothing without it, parts of a month, and time counted from today.
  trail:['by','before','on','due','the','latest'],partOf:['at the beginning of','in the beginning of','in the end of','in the middle of','at the end of','by the end of','early in','late in','mid','early','late'],
