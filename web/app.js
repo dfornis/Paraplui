@@ -17,9 +17,16 @@ const common={id:'common',title:tr('General')};
 let db=[],folder='',path='',system='mac',view='plan',pageId='',panelId='',timer;
 
 /* Dates are plain local calendar days. */
-const iso=d=>d.toLocaleDateString('sv-SE'); // Swedish dates are ISO dates
+// They are asked for thousands of times when the plan is drawn, so they are put together by hand, and what writes a date in words is made once and kept.
+const iso=d=>isNaN(d)?'Invalid Date':`${String(d.getFullYear()).padStart(4,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const writers=new Map();
+function dateWords(d,locale,options){
+ const key=locale+JSON.stringify(options);
+ if(!writers.has(key))writers.set(key,new Intl.DateTimeFormat(locale,options));
+ return isNaN(d)?'Invalid Date':writers.get(key).format(d);
+}
 const asDate=s=>new Date(s+'T12:00:00');
-const pretty=(s,options={day:'numeric',month:'short'})=>s?asDate(s).toLocaleDateString(speech().locale,options).replace(/\.$/,''):'';
+const pretty=(s,options={day:'numeric',month:'short'})=>s?dateWords(asDate(s),speech().locale,options).replace(/\.$/,''):'';
 function today(){return iso(new Date())}
 const addDays=(n,from=today())=>{const d=asDate(from);d.setDate(d.getDate()+n);return iso(d)};
 // A task can be due some time in a month. Its date is then the last day, and the month is what is told.

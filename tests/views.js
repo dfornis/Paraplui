@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({window:{},document:{querySelector(){},querySelectorAll:()=>[],addEventListener(){},documentElement:{}},navigator:{languages:['sv-SE']},localStorage:{getItem:()=>null},innerWidth:1440,setTimeout,clearTimeout});
 const run=code=>vm.runInContext(code,ctx);
-for(const name of ['icons','languages','languages/sv','app','plan','paper','scene','lift','apply','welcome','example','news','share','calendar'])run(fs.readFileSync('web/'+name+'.js','utf8'));
+for(const name of ['icons','languages','languages/sv','app','plan','paper','scene','lift','hook','apply','welcome','example','news','share','calendar'])run(fs.readFileSync('web/'+name+'.js','utf8'));
 const day=n=>{const d=new Date();d.setHours(12);d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')};
 const has=(html,...texts)=>texts.forEach(t=>assert.ok(html.includes(t),'missing '+t));
 const lacks=(html,...texts)=>texts.forEach(t=>assert.ok(!html.includes(t),'should not show '+t));

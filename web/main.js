@@ -308,7 +308,7 @@ const actions={
  select:v=>{const r=find(v),back=!r.shared;return changeWithUndo(v,{shared:back},tr(back?'Pinned to the top: {0}':'No longer at the top: {0}',r.title))},kind:v=>{filter.kind=v;render();appear($('.apps'))},
  stage:v=>change(pageId,{stage:v}),
  // The first press says half done, the second done, and one more opens the task again.
- tick:v=>{const r=find(v);return done(r)?change(v,{status:'todo'}):halfway(r)?changeWithUndo(v,{status:'done'},tr('Done: {0}',r.title)):changeWithUndo(v,{status:'half-done'},tr('Half done: {0}',r.title))},
+ tick:v=>{const r=find(v),seen=halfway(r)?seenTask(v):null;return done(r)?change(v,{status:'todo'}):halfway(r)?changeWithUndo(v,{status:'done'},tr('Done: {0}',r.title)).then(()=>{if(done(find(v)))hookOff(seen)}):changeWithUndo(v,{status:'half-done'},tr('Half done: {0}',r.title))},
  untick:v=>changeWithUndo(v,{status:'todo'},tr('Unticked: {0}',find(v).title)),
  restore:v=>change(v,{removed:false}),
  remove:async v=>{

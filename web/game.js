@@ -1,6 +1,7 @@
 'use strict';
 /* A small game in the landscape over the plan. Someone sleeps standing, and holds an umbrella whose pole is the line of today. A click, and the line is drawn up into the pole, they turn the umbrella over and jump in, and hills grow up to ride on.
    Press to jump, and keep holding to turn a somersault. Press anew in the air and hold, and the umbrella is a parachute that all hang from. There is nothing to lose and nothing to count.
+   Friends wait along the way and all come along, until there is a heap in the umbrella. Afterwards they stand on the hill to the left of today, until the app is started anew.
    When the pointer leaves, the hills sink back, everyone hops out and the umbrella is the line of today again.
    It is drawn with thin lines on the paper of the page, so that it never takes over from the plan. */
 const ride=(()=>{
@@ -15,11 +16,20 @@ const ride=(()=>{
  let change=0,playing=false,near=false,wake=0;
  // How much of the line of today has been drawn up into the pole. Not until all of it is there is the umbrella lifted.
  let drawn=0,shown=0;
+ // How far the umbrella is turned when its handle is used to reach for something on the timeline.
+ let wielded=null;
  let x=0,y=floor+7,vx=0,vy=0,air=0,onRail=false,spin=0,tilt=0,camera=0,rise=0,held=false,wants=0,joy=0,dizzy=0,squash=0,spring=0,hop=false,trick=false,pull=0,chute=0,rush=0,safe=0;
  let bits=[],surface=[];
  const met=new Map(),cheered=new Set();
- // The first is always there. The other two wait on the hills, and stay when they have been picked up.
- const crew=[{size:1.2,seat:-13,rest:-21,joined:1},{size:.8,seat:20,rest:19,joined:0,home:6000},{size:.64,seat:-31,rest:-51,joined:0,home:17000}].map(c=>({...c,at:c.home,thrown:0,blink:2+Math.random()*3}));
+ // The first is always there. The others wait along the way, and stay when they have been picked up. They are a few more than there is room for.
+ const crew=[[1.2,'bear',0],[.8,'bear',1],[.64,'bear',2],[.7,'rabbit',2],[.62,'cat',3],[.56,'bird',4],[.74,'mouse',1],[.66,'bear',5],[.54,'rabbit',0]]
+   .map(([size,kind,coat],n)=>({n,size,kind,coat,joined:n?0:1,at:0,thrown:0,blink:2+Math.random()*3,sx:0,sd:0,ox:0,od:0,vox:0,vod:0}));
+ // Those who are along, in the order they came. The first three have a seat, and the rest are a heap on top of them, from the middle and out. A seat is how far to the side and how far down it is.
+ const aboard=[crew[0]],heap=[[-8,[0,-24,24]],[-25,[12,-12]],[-42,[0]]].flatMap(([down,all])=>all.map(side=>[side,down]));
+ const seatOf=(c,n)=>n<3?[[-13,20,-31][n],16-(1.2-c.size)*16]:heap[n-3];
+ // How much the first one lifts the arms around the nearest, to keep them in.
+ let grip=0;
+ let whirl=0;
  const between=(a,b)=>a+Math.random()*(b-a),mix=(a,b,k)=>a+(b-a)*k,bound=(v,a,b)=>Math.max(a,Math.min(b,v)),toward=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)),smooth=k=>{k=bound(k,0,1);return k*k*(3-2*k)};
  const chance=n=>{const s=Math.sin(n*127.1+31.7)*43758.5453;return s-Math.floor(s)};
  // At rest they are a small figure at the bottom of the page. The width and all drawing are in the measures of the world.
@@ -67,7 +77,7 @@ const ride=(()=>{
    canvas.addEventListener('pointermove',e=>{
      looked=at(e);moved=performance.now();
      if(playing)return;
-     const here=e.pointerType!=='touch'&&Math.abs(looked-rest())<110;
+     const here=e.pointerType!=='touch'&&looked-rest()<Math.max(110,camp().right*small+30)&&looked-rest()>Math.min(-110,camp().left*small-30);
      canvas.style.cursor=touches(e)?'pointer':'';
      if((here||near)&&!calm()){near=here;run()}
    });
@@ -105,8 +115,10 @@ const ride=(()=>{
    if(!slot)return;
    slot.parentElement?.classList.toggle('riding',playing&&drawn===1||change>.3);
    canvas.style.top=Number(slot.dataset.ground)-tall+14+'px';
-   // The line is held where it is, also when the plan has been drawn anew under it.
-   if(drawn||shown){drawUpLine(drawn**2.1,canvas.getBoundingClientRect().top+tall-8);shown=drawn}
+   // What is seen and can be pressed at rest is no more than where they stand, so that the signs can be reached.
+   const now=camp();if(now!==fenced){fenced=now;canvas.style.setProperty('--west',Math.max(54,-now.left*small+16)+'px');canvas.style.setProperty('--east',Math.max(54,now.right*small+16)+'px')}
+   // The line is only touched when more or less of it is to be seen, or when the plan has been drawn anew under it.
+   if(drawn!==shown){drawUpLine(drawn**2.1,canvas.getBoundingClientRect().top+tall-8);shown=drawn}
  }
  function fine(){
    const sharp=Math.min(2,devicePixelRatio||1);
@@ -114,9 +126,13 @@ const ride=(()=>{
  }
  function run(){if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}}
  function leave(){playing=near=held=false;pull=0}
+ // They are met now and then, and always one at a time.
+ const further=()=>between(3500,6000);
+ const wait=c=>{c.at=Math.max(x+2600,...crew.filter(o=>o!==c&&!o.joined).map(o=>o.at))+further()};
+ function join(c){c.joined=.01;c.lx=undefined;[c.sx,c.sd]=seatOf(c,aboard.length);c.ox=c.od=c.vox=c.vod=0;aboard.push(c);joy=1.3;burst(8,'gold',screen(c.at),ground(c.at)+camera-25,60)}
  function press(){
    if(playing){held=true;wants=.14;trick=false;pull=air&&!hop?.001:0}
-   else{playing=near=true;canvas.style.cursor='pointer';if(change<.05){x=0;vx=vy=air=spin=tilt=0;y=ground(0);onRail=hop=false;rush=safe=chute=0;met.clear();cheered.clear();for(const c of crew)if(!c.joined)c.at=c.home}}
+   else{playing=near=true;canvas.style.cursor='pointer';if(change<.05){x=0;vx=vy=air=spin=tilt=0;y=ground(0);onRail=hop=false;rush=safe=chute=0;met.clear();cheered.clear();whirl=0;let at=300;for(const c of crew)if(!c.joined){c.thrown=0;c.at=at+=further()}}}
    run();
  }
  function tick(now){
@@ -142,7 +158,7 @@ const ride=(()=>{
    for(const [n,ago] of met)met.set(n,ago+dt);
    for(const c of crew){c.blink-=dt;if(c.blink<-.13)c.blink=between(1.5,5);c.thrown=Math.max(0,c.thrown-dt/1.1)}
    const before=x;
-   if(change>0)skate(dt);
+   if(change>0){skate(dt);jostle(dt);trail(dt)}
    scatter(dt,x-before);
  }
  function jump(steep){wants=pull=0;vy=steep*vx*.6-345;air=.001;onRail=hop=false;trick=true;squash=-.5}
@@ -162,6 +178,7 @@ const ride=(()=>{
      if(chute>.4&&vy>52)vy=toward(vy,52,11,dt);
      const old=y;
      y+=vy*dt;
+     whirl=toward(whirl,held&&trick&&!hop&&air>.16?-turn/.58:0,10,dt);
      if(held&&trick&&!hop&&air>.16)spin-=turn/.58*dt;else spin=toward(spin,Math.round(spin/turn)*turn,8,dt);
      const now=railAt(x);
      if(now!==null&&vy>0&&old<=now&&y>=now)land(now,true);
@@ -177,24 +194,56 @@ const ride=(()=>{
      else{y=next;vy=slope(x)*vx*pace}
      if(pace>.9&&Math.random()<dt*vx*.09)bits.push({x:screen(x)-14,y:y+camera-2,vx:between(-90,-20),vy:between(-80,-15),life:between(.25,.5),kind:'grass'});
    }
-   if(!air){spin=toward(spin,0,9,dt);pull=0}
+   if(!air){spin=toward(spin,0,9,dt);whirl=toward(whirl,0,10,dt);pull=0}
    // The cloth fills and lifts them a little.
    if(!chute&&pull>.1&&floorAt-y>22){vy=Math.min(vy,0)-60;spring=-5}
    chute=bound(chute+(pull>.1&&(chute||floorAt-y>22)?dt/.2:-dt/.24),0,1);
    tilt=toward(tilt,chute>.3?Math.sin(clock*2.8)*.13:air?bound(vy*.0007,-.4,.4):onRail?Math.atan(steepness):Math.atan(slope(x)),air?4:16,dt);
    const drop=fallen(x)*grown();
-   rise=toward(rise,Math.max(0,158-(y-drop)),5,dt)*smooth(change*2);camera=rise-drop;
+   // A high heap needs more of the sky.
+   rise=toward(rise,Math.max(0,158+Math.min(34,aboard.length*1.6)-(y-drop)),5,dt)*smooth(change*2);camera=rise-drop;
    if(change===1)meet();
-   for(const c of crew)if(!c.joined&&change===1&&!c.thrown&&Math.abs(x-c.at)<26&&ground(c.at)-y<60){c.joined=.01;joy=1.3;burst(8,'gold',screen(c.at),ground(c.at)+camera-25,60)}
+   // Those who hang furthest down can reach someone too.
+   for(const c of crew)if(!c.joined&&change===1&&!c.thrown&&(Math.abs(x-c.at)<26&&ground(c.at)-y<60||chute>.5&&aboard.some(o=>o.lx!==undefined&&Math.abs(o.lx-c.at)<20&&ground(c.at)-o.ly<42)))join(c);
    // Whoever is flown past waits a good way further on.
-   for(const c of crew)if(!c.joined&&!c.thrown&&x>c.at+500)c.at=x+6000;
+   for(const c of crew)if(!c.joined&&!c.thrown&&change===1&&x>c.at+500)wait(c);
    for(const c of crew)if(c.joined&&c.joined<1)c.joined=Math.min(1,c.joined+dt*2);
+ }
+ // The heap is not tied down. It is left behind in a turn, lifts when they fall and is pressed together when they land, the most at the top.
+ function jostle(dt){
+   for(const [n,c] of aboard.entries()){
+     const [side,down]=seatOf(c,n),loose=n<3?(n?.3:0):.75+.5*chance(c.n+.3),h=n<3?20:14-down;
+     c.sx=toward(c.sx,side,7,dt);c.sd=toward(c.sd,down,7,dt);
+     const left=(-whirl*h*-.028-vx/500*h*.13+Math.sin(clock*9+c.n*2)*vx*.0022)*loose,lift=(air?bound(vy,-260,480)*h*.0013:0)*loose+Math.abs(whirl)*h*.022*loose;
+     c.vox+=((left-c.ox)*150-c.vox*8)*dt;c.vod+=((-lift-c.od)*170-c.vod*8)*dt;
+     c.ox=bound(c.ox+c.vox*dt,-h,h);c.od=bound(c.od+c.vod*dt,-h*1.3,h*.28);
+   }
+   grip=toward(grip,air?bound(Math.abs(whirl)/8+Math.max(0,vy)/400,0,1):0,10,dt);
+ }
+ const tossed=(side,up)=>{for(const c of aboard.slice(1)){c.vox+=between(-side,side);c.vod-=between(up*.4,up)}};
+ // Under the parachute the first two hold the handle and the third holds on to a foot. The rest hold on to each other, in three strings that trail behind like the tail of a kite.
+ const places=[[-11,64],[17,58],[-15,87]],under=(cx,cy,sx,sy)=>[cx+Math.cos(tilt)*sx-Math.sin(tilt)*sy,cy+Math.sin(tilt)*sx+Math.cos(tilt)*sy];
+ function trail(dt){
+   if(!chute){for(const c of aboard)c.lx=undefined;return}
+   for(const [n,c] of aboard.entries()){
+     if(n<3){[c.lx,c.ly]=under(x,y-100,...places[n]);continue}
+     const o=aboard[n-3],[ax,ay]=n===3?[o.lx-13,o.ly-22]:[o.lx,o.ly],long=n===3?12+34*c.size:38*c.size+7;
+     if(c.lx===undefined){c.lx=ax-6;c.ly=ay+8;c.lvx=vx;c.lvy=vy}
+     const wind=[5.2,1.9,3.2][n%3]*(1+.25*Math.sin(clock*3.1+n)),ox=c.lx,oy=c.ly;
+     c.lvx-=c.lvx*wind*dt;c.lvy+=(940-c.lvy*wind+Math.sin(clock*7+n*1.3)*420)*dt;
+     c.lx+=c.lvx*dt;c.ly+=c.lvy*dt;
+     const dx=c.lx-ax,dy=c.ly-ay,far=Math.hypot(dx,dy)||1;
+     if(far>long){c.lx=ax+dx/far*long;c.ly=ay+dy/far*long}
+     const low=ground(c.lx),hits=c.ly>low;
+     if(hits)c.ly=low;
+     c.lvx=bound((c.lx-ox)/dt,-900,900);c.lvy=hits?-between(60,190):bound((c.ly-oy)/dt,-700,700);
+   }
  }
  function meet(){
    for(const t of things(x-60,x+60)){
      if(met.has(t.n)||Math.abs(t.at-x)>(t.kind==='cloud'?42:t.kind==='gust'?34:25))continue;
      const above=ground(t.at)-y;
-     if(t.kind==='gust'){if(above<(chute>.4?125:60)){if(chute>.4){vy=-300;squash=-.4}met.set(t.n,0);vx=Math.max(vx+170,540);rush=1.5;safe=Math.max(safe,.9);joy=Math.max(joy,.9);burst(16,'leaf',screen(x)-30,y+camera-18,110)}continue}
+     if(t.kind==='gust'){if(above<(chute>.4?125:60)){if(chute>.4){vy=-300;squash=-.4}else tossed(60,160);met.set(t.n,0);vx=Math.max(vx+170,540);rush=1.5;safe=Math.max(safe,.9);joy=Math.max(joy,.9);burst(16,'leaf',screen(x)-30,y+camera-18,110)}continue}
      if(t.kind==='cloud'){
        // With the umbrella turned towards it the cloud does no harm. It is rather cheered up.
        if(above<48||above>165)continue;
@@ -209,17 +258,18 @@ const ride=(()=>{
      met.set(t.n,0);bump(t.kind);
    }
  }
- // A bump costs speed. One of the small ones may fly off, and waits further on.
+ // A bump costs speed. Now and then the last to come flies off, and waits further on.
  function bump(kind){
    vx*=.42;rush=0;dizzy=1.1;safe=1.6;squash=.6;
    burst(16,kind==='cloud'?'water':'grass',screen(x),y+camera-20,130);
    if(kind==='cloud')vy=Math.max(vy,60);
-   const c=crew[2].joined===1?crew[2]:crew[1].joined===1?crew[1]:null;
-   if(c){c.joined=0;c.thrown=1;c.at=x+6000}
+   tossed(170,260);
+   if(aboard.length>1&&Math.random()<.3){const c=aboard.pop();c.joined=0;c.thrown=1;c.lx=undefined;wait(c)}
  }
  function land(at,rail){
    const rounds=Math.round(spin/turn),off=Math.abs(spin-rounds*turn),fast=vy,hit=Math.max(0,vy-(rail?steepness:slope(x))*vx);
    y=at;air=0;hop=false;onRail=rail;spin-=rounds*turn;squash=bound(hit/1400,0,.3);spring=bound(hit/40,0,11);
+   for(const c of aboard.slice(1))c.vod+=hit*between(.15,.45);
    if(off>1.25){dizzy=1.1;vx*=.55;burst(14,'grass',screen(x),y+camera,110)}
    else if(rounds){joy=1.4;vx+=110;rush=Math.max(rush,.8);burst(14,'leaf',screen(x),y+camera-8,120)}
    else if(fast>250)burst(6,'grass',screen(x),y+camera,70);
@@ -233,7 +283,7 @@ const ride=(()=>{
  }
 
  /* Drawing, in the colours of the plan */
- const paper='#f5f0e8',faint='#cfc6b5',line='#aba08f',coats=[['#a9825a','#f0dfc2'],['#8fa3b3','#e9eef0'],['#e2cfae','#fbf4e6']];
+ const paper='#f5f0e8',faint='#cfc6b5',line='#aba08f',coats=[['#a9825a','#f0dfc2'],['#8fa3b3','#e9eef0'],['#e2cfae','#fbf4e6'],['#c79a6b','#f6e8d0'],['#8c8379','#e6dfd3'],['#a3ad82','#eef0de']];
  const ball=(bx,by,rx,ry=rx)=>{pen.beginPath();pen.ellipse(bx,by,rx,ry,0,0,7);pen.fill()};
  // A grown tree is drawn once and then used as a picture.
  const pictures=[];
@@ -260,17 +310,22 @@ const ride=(()=>{
    pen.beginPath();pen.moveTo(0,0);pen.lineTo(0,-54);pen.moveTo(0,-36);pen.lineTo(7,-45);pen.moveTo(0,-30);pen.lineTo(-6,-38);pen.stroke();
  }
  // A round one of its own kind.
- function friend(c,i,at,base,lean,size,look){
+ function friend(c,at,base,lean,size,look){
    const asleep=wake<.35&&!change||c.blink<0||dizzy>0,glad=joy>0&&!dizzy,s=size*c.size;
-   const [body,belly]=coats[i];
+   const i=c.n,[body,belly]=coats[c.coat],bird=c.kind==='bird';
    pen.save();pen.translate(at,base);pen.rotate(lean);pen.scale(s*(1+squash*.18),s*(1-squash*.16)*(1+Math.sin(clock*2+i)*.012*wake));
-   pen.fillStyle=body;ball(-7,-1.5,5,3.4);ball(7,-1.5,5,3.4);ball(-10.5,-32,4.6);ball(10.5,-32,4.6);
+   pen.fillStyle=bird?'#d3a24f':body;ball(-7,-1.5,5,3.4);ball(7,-1.5,5,3.4);pen.fillStyle=body;
+   if(c.kind==='bear'){ball(-10.5,-32,4.6);ball(10.5,-32,4.6)}
+   else if(c.kind==='mouse'){for(const e of [-12,12]){pen.fillStyle=body;ball(e,-34,7.6);pen.fillStyle=belly;ball(e,-34,4.6)}pen.fillStyle=body}
+   else if(c.kind==='cat'){pen.beginPath();for(const e of [-1,1]){pen.moveTo(e*15,-27);pen.lineTo(e*13.5,-44);pen.lineTo(e*3,-36)}pen.fill()}
+   else if(c.kind==='rabbit')for(const e of [-1,1]){pen.save();pen.translate(e*6,-35);pen.rotate(e*(.16+.08*Math.sin(clock*3+i)*wake)-squash*e*.5);pen.fillStyle=body;ball(0,-10,4.2,13);pen.fillStyle=belly;ball(0,-10,1.9,9);pen.restore();pen.fillStyle=body}
+   else{pen.strokeStyle=body;pen.lineWidth=2.6;pen.lineCap='round';pen.beginPath();for(const e of [-5,0,5]){pen.moveTo(0,-36);pen.quadraticCurveTo(e*.5,-42,e,-44)}pen.stroke()}
    pen.beginPath();pen.moveTo(0,-38);pen.bezierCurveTo(13,-38,19,-24,18.5,-14);pen.bezierCurveTo(18,-2,9,-1,0,-1);pen.bezierCurveTo(-9,-1,-18,-2,-18.5,-14);pen.bezierCurveTo(-19,-24,-13,-38,0,-38);pen.fill();
    pen.fillStyle=belly;ball(look*.5,-11,11.5,9.5);
    pen.fillStyle=pen.strokeStyle='#3a3128';pen.lineWidth=1.5;pen.lineCap='round';
    for(const e of [-6.5,6.5]){if(asleep||glad){pen.beginPath();pen.arc(e+look,asleep?-26.5:-24.5,2.5,asleep?.3:3.45,asleep?2.84:5.97);pen.stroke()}else ball(e+look,-26,1.9,2.2)}
-   if(glad){pen.beginPath();pen.ellipse(look,-20.8,2.6,2.2,0,0,Math.PI);pen.fill()}
-   pen.beginPath();pen.ellipse(look,-22.6,1.7,1.2,0,0,7);pen.fill();
+   if(bird){pen.fillStyle='#d3a24f';pen.beginPath();pen.moveTo(look-4,-23.5);pen.lineTo(look+4,-23.5);pen.lineTo(look,glad?-16.5:-18.5);pen.fill()}
+   else{if(glad){pen.beginPath();pen.ellipse(look,-20.8,2.6,2.2,0,0,Math.PI);pen.fill()}pen.beginPath();pen.ellipse(look,-22.6,1.7,1.2,0,0,7);pen.fill()}
    pen.fillStyle='rgba(205,110,80,.32)';ball(-10.5+look*.6,-21.5,2.8,1.9);ball(10.5+look*.6,-21.5,2.8,1.9);
    pen.restore();
  }
@@ -386,16 +441,28 @@ const ride=(()=>{
    const z=scale(),w=span(),see=()=>{pen.save();pen.translate(0,mix(tall-10,124,smooth(change)));pen.scale(z,z);pen.translate(0,-floor)};
    see();world();grass();pen.restore();
    see();
-   for(const c of crew)if(!c.joined&&!c.thrown&&change){const sx=screen(c.at);if(sx>-40&&sx<w+40)friend(c,crew.indexOf(c),sx,ground(c.at)+camera-Math.abs(Math.sin(clock*5))*6,0,grown(),-2.4)}
+   for(const c of crew)if(!c.joined&&!c.thrown&&change){const sx=screen(c.at);if(sx>-40&&sx<w+40)friend(c,sx,ground(c.at)+camera-Math.abs(Math.sin(clock*5+c.n))*6,0,grown(),-2.4)}
    if(rush>0){
      // The wind that carries them curls behind the umbrella, with leaves in it.
      for(let i=0;i<4;i++){const run=(clock*.95+i*.27)%1;curl(spot()-70-run*170,y+camera-6-i*15+Math.sin(clock*3+i)*4,48+i%2*22,7+i%3*2,Math.min(1,rush)*Math.sin(run*Math.PI)*.8,1)}
      for(let i=0;i<5;i++){const a=clock*5.5+i*1.26;leaf(spot()-20+Math.cos(a)*58,y+camera-34+Math.sin(a)*24,a*1.4,i/5,Math.min(1,rush))}
    }
    everyone();
-   for(const c of crew)if(c.thrown){const k=1-c.thrown;friend(c,crew.indexOf(c),mix(spot(),w+60,k*k*.4+k*.6),y+camera-50-Math.sin(k*Math.PI*.8)*95,k*11,1,0)}
+   for(const c of crew)if(c.thrown){const k=bound(1-c.thrown,0,1);friend(c,mix(spot(),w+60,k*k*.4+k*.6),y+camera-50-Math.sin(k*Math.PI*.8)*(70+c.n%5*14),k*(8+c.n%4*2),1,0)}
    for(const b of bits){pen.globalAlpha=Math.min(1,b.life*3.5);pen.fillStyle={water:'rgba(75,106,133,.7)',gold:'#d9a441',grass:'#b9b19c'}[b.kind];if(b.kind==='leaf')leaf(b.x,b.y,clock*6+b.shade*9,b.shade,Math.min(1,b.life*2.5));else ball(b.x,b.y,b.kind==='water'?1.6:2.3)}
    pen.globalAlpha=1;pen.restore();
+ }
+ // At rest they gather on the hill to the left of today, where there is room, and those who find none there stand to the right.
+ let camped={},fenced=null;
+ function camp(){
+   const home=Number(canvas.parentElement?.dataset.home)||rest(),room=home/small-30,key=[aboard.map(c=>c.n),room,wide]+'';
+   if(camped.key===key)return camped;
+   const spots=[],steps=aboard.map((c,i)=>i<3?0:37*c.size*(.85+.5*chance(i+.9))+(chance(i+.45)>.72?24:0)),sum=list=>list.reduce((a,b)=>a+b,0)||1,squeeze=bound((room-66)/sum(steps),.62,1);
+   let left=-66,right=66,n=3;
+   for(;n<steps.length&&-left+steps[n]*squeeze<room;n++)spots[n]=left-=steps[n]*squeeze;
+   const tighter=bound(((wide-home)/small-110)/sum(steps.slice(n)),.45,1);
+   for(;n<steps.length;n++)spots[n]=right+=steps[n]*tighter;
+   return camped={key,spots,left,right};
  }
  // The umbrella and everyone in it. At rest its pole goes down into the line of today. It is lifted, and swings round to be ridden in.
  // Close to the left edge, as on a phone, they stand on the other side of the pole.
@@ -403,43 +470,72 @@ const ride=(()=>{
  function everyone(){
    const k=smooth(change),out=smooth(change/.3),over=smooth((change-.3)/.52),mid=spot(),size=deep,turned=side(),depth=306*deep,ang=tilt+spin,hang=smooth(chute),low=1-squash*.3;
    const boat={x:mid+Math.sin(tilt)*depth,y:y+camera-Math.cos(tilt)*depth*low};
-   const cx=mix(mix(mid,boat.x,over)+Math.sin(Math.PI*over)*34,mid,hang)+Math.sin(Math.PI*hang)*30,cy=mix(mix(floor-47-13*out,boat.y,over),y+camera-100,hang),facing=mix(.1*out*turned,Math.PI+ang,over)-Math.PI*hang;
-   // Under the parachute the first two hold the handle, and the smallest holds on to a foot.
-   const under=(sx,sy)=>[cx+Math.cos(tilt)*sx-Math.sin(tilt)*sy,cy+Math.sin(tilt)*sx+Math.cos(tilt)*sy],places=[[-11,64],[17,58],[-15,87]];
-   const arm=(i,from,to)=>{pen.strokeStyle=coats[i][0];pen.lineWidth=7*crew[i].size;pen.lineCap='round';pen.beginPath();pen.moveTo(...under(...from));pen.lineTo(...under(...to));pen.stroke()};
-   const look=change>.5?2.4:bound((looked/scale()-mid)/110,-1,1)*2.6*wake;
-   const seated=()=>{for(let i=2;i>=0;i--){
-     const c=crew[i];
-     if(!c.joined)continue;
-     const late=smooth((change-.36-i*.05)/.5),sunk=16-(1.2-c.size)*16,sit=[boat.x+Math.cos(ang)*c.seat-Math.sin(ang)*sunk,boat.y+Math.sin(ang)*c.seat+Math.cos(ang)*sunk];
-     const hop=c.joined<1?Math.sin(Math.PI*c.joined)*34:0,from=c.joined<1?mix(screen(c.at),sit[0],c.joined):0;
-     const base=mix(ground(x)+camera-3,sit[1],late)-Math.sin(Math.PI*late)*44-hop;
-     const [hx,hy]=under(...places[i]);
-     friend(c,i,mix(c.joined<1?from:mix(mid+c.rest*turned,sit[0],late),hx,hang),mix(base,hy,hang),mix(ang*late,tilt*1.6+Math.sin(clock*4+i*2)*.07,hang),1-.12*late,look);
+   let cx=mix(mix(mid,boat.x,over)+Math.sin(Math.PI*over)*34,mid,hang)+Math.sin(Math.PI*hang)*30,cy=mix(mix(floor-47-13*out,boat.y,over),y+camera-100,hang),facing=mix(.1*out*turned,Math.PI+ang,over)-Math.PI*hang;
+   const look=change>.5?2.4:bound((looked/scale()-mid)/110,-1,1)*2.6*wake,spots=camp().spots;
+   const seat=(side,down)=>[boat.x+Math.cos(ang)*side-Math.sin(ang)*down,boat.y+Math.sin(ang)*side+Math.cos(ang)*down];
+   const seated=()=>{for(let i=aboard.length-1;i>=0;i--){
+     const c=aboard[i],late=smooth((change-.36-(i<3?i*.05:i%6*.024))/.5),sit=seat(c.sx+c.ox,c.sd+c.od),at=i<3?[-21,19,-51][i]*turned:spots[i];
+     // On the hill they stand in it, some a little nearer than others.
+     const foot=ground(x)+camera-3+(i<3?0:(roll(at*scale())/scale()+chance(i+.7)*7)*(1-grown()));
+     c.px=mix(mid+at,sit[0],late);c.py=mix(foot,sit[1],late)-Math.sin(Math.PI*late)*(i<3?44:50+i%4*16);c.lean=ang*late+c.ox*.012*late;
+     if(hang&&c.lx!==undefined){
+       const o=aboard[i-3],string=o&&Math.atan2((i===3?o.lx-13:o.lx)-c.lx,c.ly-(i===3?o.ly-22:o.ly));
+       c.px=mix(c.px,screen(c.lx),hang);c.py=mix(c.py,c.ly+camera,hang);c.lean=mix(c.lean,o?string:tilt*1.6+Math.sin(clock*4+i*2)*.07,hang);
+     }
+     if(c.joined<1){c.px=mix(screen(c.at),c.px,c.joined);c.py=mix(ground(c.at)+camera,c.py,c.joined)-Math.sin(Math.PI*c.joined)*34}
+     c.late=late;
+   }
+   for(let i=aboard.length-1;i>=0;i--){
+     const c=aboard[i];
+     friend(c,c.px,c.py,c.lean,1-.12*c.late,look);
+     // Everyone in a string holds on to the feet of the one before.
+     if(hang>.5&&i>3&&c.joined===1){const o=aboard[i-3];for(const e of [-1,1])limb(c,part(c,e*13,-22),[mix(c.px,o.px,.96)+e*4,mix(c.py,o.py,.96)])}
    }};
-   const paint=part=>{
+   const part=(c,sx,sy)=>{const s=c.size*.88;return [c.px+(Math.cos(c.lean)*sx-Math.sin(c.lean)*sy)*s,c.py+(Math.sin(c.lean)*sx+Math.cos(c.lean)*sy)*s]};
+   const limb=(c,from,to)=>{pen.strokeStyle=coats[c.coat][0];pen.lineWidth=7*c.size;pen.lineCap='round';pen.beginPath();pen.moveTo(...from);pen.lineTo(...to);pen.stroke()};
+   const arm=(i,from,to)=>limb(aboard[i],under(cx,cy,...from),under(cx,cy,...to));
+   const hug=()=>{
+     const k=smooth((over-.75)/.25);
+     if(k&&aboard.length>1)for(const way of [-1,1])limb(aboard[0],part(aboard[0],way*13,-19),part(aboard[0],way*(13+9*k),-19-k*(2+8*grip)));
+   };
+   const paint=layer=>{
      pen.save();pen.translate(cx,cy);pen.rotate(facing);pen.scale(size*(1+squash*.1),size*low);
-     if(part!=='top'){pen.strokeStyle='#c08a26';pen.lineWidth=27;pen.lineCap='round';pen.stroke(out?pole(mix(170,mix(40,150,k),out)):new Path2D(`M0 -340V${mix(400,190,smooth((drawn-.92)/.08))}`))}
-     if(part!=='pole'){pen.fillStyle='#4b6a85';pen.fill(top(squash*1.6))}
+     if(layer!=='top'){pen.strokeStyle='#c08a26';pen.lineWidth=27;pen.lineCap='round';pen.stroke(out?pole(mix(170,mix(40,150,k),out)):new Path2D(`M0 -340V${wielded===null?mix(400,190,smooth((drawn-.92)/.08)):190}`))}
+     if(layer!=='pole'){pen.fillStyle='#4b6a85';pen.fill(top(squash*1.6))}
      pen.restore();
    };
+   if(wielded!==null)[cx,cy,facing]=[mid+26*Math.sin(wielded),floor-21-26*Math.cos(wielded),wielded];
    if(hang>.5){
      paint();seated();
-     arm(0,[-3,40],[0,22]);if(crew[1].joined===1)arm(1,[11,38],[1,31]);if(crew[2].joined===1)arm(2,[-14,69],[-13,61]);
+     arm(0,[-3,40],[0,22]);if(aboard[1]?.joined===1)arm(1,[11,38],[1,31]);if(aboard[2]?.joined===1)arm(2,[-14,69],[-13,61]);
+     // The first has one paw left, and holds on to the next with it.
+     const c=aboard[3];if(c?.joined===1)limb(aboard[0],part(aboard[0],-13,-20),part(c,0,-34));
    }
    else if(over<.5){
      paint();seated();
      // A paw holds it.
      if(over<.12){const low=30-6*out;pen.strokeStyle='#a9825a';pen.lineWidth=7;pen.lineCap='round';pen.beginPath();pen.moveTo(mid-11*turned,floor-21-3*out);pen.lineTo(cx-Math.sin(facing)*low,cy+Math.cos(facing)*low);pen.stroke()}
-   }else{paint('pole');seated();paint('top')}
+   }else{paint('pole');seated();hug();paint('top')}
    if(dizzy>0){pen.fillStyle='#d9a441';for(let i=0;i<3;i++){const a=clock*7+i*turn/3;ball(cx+Math.cos(a)*20,cy-50+Math.sin(a)*5,2.2)}}
  }
+ // Where the paw is on the screen, if there is nothing else that it is busy with.
+ function hand(){
+   if(!canvas?.isConnected||!wide||playing||change||drawn||rest()<0||rest()>wide)return null;
+   const box=canvas.getBoundingClientRect();
+   return {x:box.left+rest(),y:box.top+tall-10-21*small};
+ }
+ function wield(turned,at,glad){
+   const was=wielded;wielded=turned;
+   if(turned===null){if(was!==null)run();return}
+   wake=1;looked=at-canvas.getBoundingClientRect().left;if(glad)joy=.7;
+   if(!frame)draw();
+ }
  // The plan is drawn anew after every change, and the game is put back as it was.
- return {place(){
+ return {hand,wield,place(){
    const slot=document.querySelector('#rain');
    if(!slot)return;
    if(!canvas)make();
-   slot.append(canvas);room();if(drawn)shown=1;fitIn();
+   slot.append(canvas);if(drawn)shown=-1;room();fitIn();
    if(byKeys&&playing)canvas.focus({preventScroll:true});
  }};
 })();

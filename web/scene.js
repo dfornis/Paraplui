@@ -42,6 +42,8 @@ function cutBlades(){
    if(w)el.setAttribute('d',blade(at,y,w+28,flip));
  }
 }
+// How the ground rises and falls, so far from today.
+const roll=d=>4*Math.sin(d/120)+2.5*Math.sin(d/47);
 function landscape(width,names){
  const [from,to]=range(),x=scale(from,to),px=d=>names+x(d)*width/100,all=names+width,now=px(today()),near=now-(names?22+names:28),edge=now-(names?22:28)+Math.min(1280,($('#main')?.clientWidth||1331)-51)-names;
  // Each name lies on a pale leaf at the top of a thin stalk. One that would run out of sight lies to the left of it.
@@ -56,7 +58,7 @@ function landscape(width,names){
  const cost=n=>list.reduce((sum,s)=>sum+list.filter(o=>o!==s&&o.at>s.a&&o.at<s.b&&n.get(o)>n.get(s)).length,0)*100+Math.max(0,...n.values());
  const lanes=[[...left,...right],[...right,...left],[...list].reverse()].map(stand).sort((a,b)=>cost(a)-cost(b))[0];
  for(const s of list)s.n=lanes.get(s);
- const high=Math.max(0,...list.map(s=>s.n)),g=Math.max(108,high*22+64),tall=g+10,G=u=>g+4*Math.sin((u-now)/120)+2.5*Math.sin((u-now)/47);
+ const high=Math.max(0,...list.map(s=>s.n)),g=Math.max(108,high*22+64),tall=g+10,G=u=>g+roll(u-now);
  const wave=(f,end,step=14)=>{let p='';for(let u=0;u<=end+step;u+=step)p+=(u?'L':'M')+u+' '+f(u).toFixed(1);return p+`L${end+step} ${tall}L0 ${tall}Z`};
  const mine=r=>!pageId||(r.kind==='journal'?r.id:home(r))===pageId;
  const posts=[],boards=[];
@@ -98,7 +100,7 @@ function moveScene(left){
  scene.parentElement.style.setProperty('--bar',($('#topbar').offsetHeight||43)+'px');
  for(const el of document.querySelectorAll('.land,.earth'))el.style.transform=`translateX(${-left}px)`;
  scene.querySelector('.far').style.transform=`translateX(${-left*.35}px)`;
- const slot=scene.querySelector('#rain');if(slot){slot.dataset.at=namesWide()+todayPx()-left;slot.style.setProperty('--spot',slot.dataset.at+'px');window.dispatchEvent(new Event('scene'))}
+ const slot=scene.querySelector('#rain');if(slot){slot.dataset.at=namesWide()+todayPx()-left;slot.dataset.home=namesWide()+Math.min(todayPx(),namesWide()?22:28);slot.style.setProperty('--spot',slot.dataset.at+'px');window.dispatchEvent(new Event('scene'))}
 }
 document.addEventListener('click',e=>{const s=e.target.closest?.('[data-sign]');if(s?.dataset.sign)flush().then(ok=>ok&&showPanel(s.dataset.sign))});
 // What is pointed at in one place is lit in the others: on the timeline, among the tasks and applications, and on its sign.
