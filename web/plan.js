@@ -10,18 +10,26 @@ function range(){
  from.setMonth(from.getMonth()-6);to.setMonth(to.getMonth()+18);
  return [iso(from),iso(to)];
 }
+// The weeks that are near take more room than the months further on, so that a day can be told from the next.
+// Three times as much for six weeks, and then less and less for four more. The shared page has every day alike.
+const near=42,fade=28,wider=3;
+const reach=n=>n<=0?n:n<=near?wider*n:n<=near+fade?wider*n-(wider-1)*(n-near)**2/(2*fade):n+(wider-1)*(near+fade/2);
+const daysTo=(s,from=today())=>Math.round((asDate(s)-asDate(from))/864e5);
 function scale(from,to){
- const a=asDate(from),b=asDate(to);
- return s=>100*(asDate(s)-a)/(b-a);
+ const far=sharing?s=>daysTo(s,from):s=>reach(daysTo(s)),a=far(from),b=far(to);
+ return s=>100*(far(s)-a)/(b-a);
 }
 function monthLines(from,to){
  const list=[],d=asDate(from.slice(0,8)+'01');
  for(;iso(d)<to;d.setMonth(d.getMonth()+1))if(iso(d)>=from)list.push(iso(d));
  return list;
 }
-const gridLines=(x,from,to)=>monthLines(from,to).map(d=>`<i class="m" style="left:${x(d)}%"></i>`).join('')+(today()>=from&&today()<to?`<i class="now" style="left:${x(today())}%"></i>`:'');
-function monthNames(x,from,to,step=1){
- return monthLines(from,to).filter((d,i)=>i%step===0&&x(d)<96).map(d=>`<span class="lab" style="left:calc(${x(d)}% + 3px)">${pretty(d,{month:'short'})}${d.slice(5,7)==='01'?`<span class="year"> ${d.slice(0,4)}</span>`:''}</span>`).join('');
+const mondays=()=>{const list=[];if(!sharing)for(let d=mondayOf(addDays(7));d<addDays(50);d=addDays(7,d))list.push(d);return list};
+const gridLines=(x,from,to)=>mondays().filter(d=>d<to).map(d=>`<i class="m week" style="left:${x(d)}%"></i>`).join('')+monthLines(from,to).filter(d=>sharing||d<today()||d>addDays(50)).map(d=>`<i class="m" style="left:${x(d)}%"></i>`).join('')+(today()>=from&&today()<to?`<i class="now" style="left:${x(today())}%"></i>`:'');
+// Where the months are narrow, a name that would run into the one before is left out.
+function monthNames(x,from,to,width=0){
+ let last=-99;
+ return monthLines(from,to).filter(d=>{const at=x(d)*width/100;if(x(d)>=96||width&&at-last<(last<0?0:38))return false;last=at+(d.slice(5,7)==='01'?30:0);return true}).map(d=>`<span class="lab" style="left:calc(${x(d)}% + 3px)">${pretty(d,{month:'short'})}${d.slice(5,7)==='01'?`<span class="year"> ${d.slice(0,4)}</span>`:''}</span>`).join('');
 }
 // While sharing is true the page for others is drawn: the same rows without reproach.
 // Place the applications of one row in as few lanes as their labels allow. Tasks are written out too, until the row has six lanes. After that a task without room is a dot, but never a deadline.
@@ -41,13 +49,22 @@ function track(apps,tasks,width,named=[]){
    const seen=[r.due,r.decision,r.start].filter(d=>inside(d)&&(!tardy||d>=today())).sort(),running=r.start&&r.start<to&&(r.end||r.start)>=from;
    const undated=tardy&&!seen.length&&!running;
    if(!seen.length&&!running&&!undated)continue;
-   const whole=task?r.title:eventName(r),when=tardy?', '+(task?dueText(own):goneText(r)):'',room=30-when.length,full=(whole.length>room?whole.slice(0,room-2).trim()+'…':whole)+when;
+   const whole=task?r.title:eventName(r),when=tardy?', '+(task?dueText(own):goneText(r)):'',next=seen.find(d=>d>=today()),close=!sharing&&!tardy&&!(task&&own.month)&&!!next&&next<=addDays(near),day=close?pretty(next):'',room=(close?60:30)-when.length,full=(whole.length>room?whole.slice(0,room-2).trim()+'…':whole)+when;
    const s=running?Math.max(0,px(r.start)):null,e=running?Math.min(width,Math.max(s+6,px(r.end||r.start))):null;
    const first=seen.length?px(seen[0]):s??start,before=seen.filter(d=>d!==r.start).map(px).at(-1)??-99;
    let left,w,lo,hi,n,name;
    for(name of task&&!own.month&&!own.deadline&&!undated?[full,'']:[full]){
-     w=name.length*6+(name?12:0);
+     w=sharing?name.length*6+(name?12:0):name?long(name+(day?' '+day:''))+11:0;
      if(undated)left=start+4;
+     else if(!sharing){
+       // The name stands at the first date that has room for it after, since that is what comes next.
+       const pts=[...seen.filter(d=>d!==r.start).map(d=>[px(d)-6,px(d)+6]),...(running?[[s,e]]:[])].sort((a,b)=>a[0]-b[0]).filter((p,i,all)=>i===all.length-1||p[1]>=start);
+       const i=pts.findIndex((p,i)=>p[1]+3+w+6<=(pts[i+1]?.[0]??width));
+       // Rather a shorter name where the next date is than the whole one far away.
+       const gap=pts.length>1?pts[1][0]-pts[0][1]-9:0;
+       if(i!==0&&name&&gap>105){while(long(name+' '+day)+11>gap&&name.length>8)name=name.replace(/…$/,'').slice(0,-1).trimEnd()+'…';w=long(name+' '+day)+11;left=pts[0][1]+3}
+       else left=i<0?Math.max(0,pts[0][0]-w-4):pts[i][1]+3;
+     }
      else if(running&&s-w>before+8&&s-w>=0)left=s-w;
      else{left=(running?e:before)+7;if(left+w>width)left=Math.max(0,(running?s:first)-w-4)}
      lo=Math.min(first,left,s??first)-6;hi=Math.max(before,left+w,e??0)+4;
@@ -64,16 +81,15 @@ function track(apps,tasks,width,named=[]){
    ${r.opens&&r.due&&r.due>=from&&r.opens<to?`<i class="open" style="left:${Math.max(0,x(r.opens))}%;width:${Math.min(100,x(r.due))-Math.max(0,x(r.opens))}%"></i>`:''}
    ${inside(r.due)?`<i class="${task&&!r.deadline?'dot':'due'}" style="${at(r.due)}"></i>`:''}${inside(r.decision)?`<i class="ans" style="${at(r.decision)}"></i>`:''}
    ${running?`<i class="${task?'mon':'ev'} ${!task&&!sharing&&!over(r)&&clashes(r).length?'clash':''}" style="left:${Math.max(0,x(r.start))}%;width:${Math.min(100,x(r.end||r.start))-Math.max(0,x(r.start))}%"></i>`:''}
-   ${name?`<span class="name ${tardy?'late':''}" style="left:${100*left/width}%">${esc(name)}</span>`:''}</button>`;
+   ${name?`<span class="name ${tardy?'late':''}" style="left:${100*left/width}%">${esc(name)}${day?` <em>${esc(day)}</em>`:''}</span>`:''}</button>`;
  }
  const dots=tasks.filter(t=>inside(t.due)).map(t=>`<i class="dot" style="left:${x(t.due)}%" title="${esc(t.title+', '+pretty(t.due))}"></i>`).join('');
  return `<div class="t" style="--lanes:${Math.max(1,lanes.length)}">${gridLines(x,from,to)}${html}${dots}</div>`;
 }
 // How far the plan has been scrolled, in days from today. A new drawing starts where the last one was.
 let scrolled=0,following=0;
-const dayWidth=()=>trackWidth()/Math.round((asDate(range()[1])-asDate(range()[0]))/864e5);
-const todayAt=()=>Math.round((asDate(today())-asDate(range()[0]))/864e5);
-function placeStrip(){const el=$('.strip');if(el){el.scrollLeft=(todayAt()+scrolled)*dayWidth()-12;markStrip(el);followNames(el)}}
+const todayPx=()=>scale(...range())(today())*trackWidth()/100;
+function placeStrip(){const el=$('.strip');if(el){el.scrollLeft=todayPx()+scrolled*trackWidth()-(innerWidth>760?22:12);markStrip(el);followNames(el);moveScene(el.scrollLeft);cutBlades()}}
 // A name follows along as long as any part of its line is seen, so that a line never seems to belong to another name.
 // It runs on the shared page too, and uses nothing from outside.
 function followNames(strip){
@@ -93,21 +109,24 @@ function followNames(strip){
    for(const row of rows)row.el.style.left=row.left+'px';
  }
 }
-const markStrip=el=>el.classList.toggle('moved',Math.abs(scrolled)>4);
+const markStrip=el=>el.classList.toggle('moved',Math.abs(scrolled)*trackWidth()>14);
 document.addEventListener('scroll',e=>{
  const el=e.target;
  if(!el.classList?.contains('strip'))return;
- scrolled=(el.scrollLeft+12)/dayWidth()-todayAt();markStrip(el);
+ scrolled=(el.scrollLeft+(innerWidth>760?22:12)-todayPx())/trackWidth();markStrip(el);moveScene(el.scrollLeft);
  cancelAnimationFrame(following);following=requestAnimationFrame(()=>followNames(el));
 },true);
 function slide(months){
  const el=$('.strip'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
- el.scrollTo({left:(todayAt()+(months?scrolled+months*30.4:0))*dayWidth()-12,behavior:calm?'auto':'smooth'});
+ el.scrollTo({left:months?el.scrollLeft+months*(el.clientWidth-namesWide())/4:todayPx()-22,behavior:calm?'auto':'smooth'});
 }
+const beside=()=>innerWidth>760;
+// The same with and without an article, so that nothing on the timeline moves when one is opened.
+const namesWide=()=>beside()?356:0;
+// Half a year can be seen at once, and a phone shows the next three months.
 function trackWidth(){
- const all=Math.min(1080,($('#main')?.clientWidth||1130)-51);
- const [from,to]=range();
- return Math.round((innerWidth<=760?all:all-330)*(asDate(to)-asDate(from))/864e5/284);
+ const all=Math.min(1280,($('#main')?.clientWidth||1130)-51),[from,to]=range(),seen=reach(beside()?212:95);
+ return Math.round((all-namesWide())*(reach(daysTo(to))-reach(daysTo(from)))/seen);
 }
 const check=r=>act(done(r)?icon('check',13):'','tick',r.id,'check '+(r.waiting&&!halfway(r)&&!done(r)?'turn ':'')+(halfway(r)?'half':done(r)?'full':''),tr(done(r)?'Open again: {0}':halfway(r)?'Done: {0}':'Half done: {0}',r.title)+(halfway(r)?' · '+tr('right-click to untick'):''));
 const late=d=>d&&d<today()?'late':'';
@@ -269,17 +288,17 @@ function waitLine(id){
  const [first,...more]=waitsOf(id);
  return first?waitRow(waitName(first),first.since,[first,...more].map(t=>waitText(waitName(t),t.since)).join(' · '),more.length):'';
 }
-// An article that lies with a journal waits too. The name of the journal says more than the status, unless the person has written one.
+// An article that lies with a journal waits too. What the person has written about how far it has come is in the article, and shows when the plant is pointed at.
 const sentTo=r=>(r.journals||[]).filter(j=>j.status==='submitted').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
 function standing(r){
  const sent=sentTo(r),at=sent?tr('With {0}',sent.name):'';
- return `${r.status||!sent?`<small>${esc(r.status||stageNames[stageOf(r)])}</small>`:''}${sent?waitRow(at,sent.date,waitText(at,sent.date)):''}`;
+ return sent?waitRow(at,sent.date,waitText(at,sent.date)):'';
 }
 const looseLine=apps=>apps.filter(dateless).map(a=>`<small class="loose">${act(icon(a.kind,12)+`<span>${esc(eventName(a))}${sharing&&undecided(a)?` (${esc(label(a))})`:''}, ${a.opens?tr('opens {0}',pretty(a.opens)):tr('no date')}</span>`,'panel',a.id,'text')}</small>`).join('');
 function articleLane(r,width){
  const open=unfolded.has(r.id),todo=openTasks(tasksOf(r.id)),apps=[...revisions(r),...byDate([...appsOf(r.id).filter(a=>!a.hidden),...db.filter(a=>liked(a)&&home(a)===r.id)])];
  const tools=`<span class="tools">${act(icon('pin',13),'select',r.id,'mini pin '+(r.shared?'on':''),tr(r.shared?'Unpin {0} from the top':'Pin {0} to the top',r.title))}${grip(r)}</span>`;
- return `<div class="item sortable${open?' unfolded':''}" data-order="${esc(r.id)}"><div class="r"><div class="what ${['idea','published'].includes(stageOf(r))?'light':''}">${chevron(r,open)}${act(esc(r.title),'home',r.id,'title')}${standing(r)}${waitLine(r.id)}${looseLine(apps)}${tools}</div>
+ return `<div class="item sortable${open?' unfolded':''}${pageId===r.id?' chosen':''}" data-order="${esc(r.id)}" ${pageId&&pageId!==r.id?`title="${esc(r.title)}"`:''}><div class="r"><div class="what ${['idea','published'].includes(stageOf(r))?'light':''}">${chevron(r,open)}${plant(r)}${act(esc(r.title),'home',r.id,'title')}${standing(r)}${waitLine(r.id)}${looseLine(apps)}${tools}</div>
  ${track(apps,[],width,byDate(todo.filter(t=>t.due)))}</div><div class="unfold"><div>${open?unfoldedRows(r.id,width):''}</div></div></div>`;
 }
 // Dragging works within a stage, so each has a box of its own.
@@ -294,19 +313,20 @@ const callLane=(r,width)=>appRow(r,statusChoice(r)+leaveOut(r),width,'pinned '+(
 const docLine=(r,width)=>`<div class="s pinned"><div class="line">${docIcon(r)}${openDoc(r,esc(r.title),'text grow')}</div>${datedTrack(r,width)}</div>`;
 const inPlan=papers=>papers.some(r=>r.shared)?papers.filter(r=>r.shared):papers;
 function board(papers,width){
- const [from,to]=range(),x=scale(from,to),first=inPlan(papers),others=papers.filter(r=>!first.includes(r));
+ const [from,to]=range(),x=scale(from,to),first=inPlan(papers).concat(!moreOpen&&pageId?papers.filter(r=>r.id===pageId&&!inPlan(papers).includes(r)):[]),others=papers.filter(r=>!first.includes(r));
  const calls=shows('calls')?otherCalls(new Set((moreOpen?papers:first).map(r=>r.id))):[],most=calls.length>6?5:6;
  const key=`<p class="key hint${example?' on':''}">${legend()}</p>`;
  const part=(name,rows)=>rows.length?`<h3>${name}</h3>${rows.join('')}`:'',add=form=>`<div class="s pinned">${form}</div>`;
  const docs=[...new Set([...docsOf('common'),...of('resource').filter(r=>r.pinned)])];
  const callRows=(allCalls?calls:calls.slice(0,most)).map(r=>callLane(r,width));
  if(calls.length>most)callRows.push(`<div class="s pinned"><div class="line">${act(allCalls?tr('Show fewer'):tr('Show all {0}',calls.length),'allcalls','','link pale')}</div>${datedTrack({kind:'task'},width)}</div>`);
- const general=shows('general')?[`<div>${openTasks(tasksOf('common')).map(r=>taskLine(r,datedTrack(r,width))).join('')}</div>`,...docs.map(r=>docLine(r,width)),add(newTask('common',tr('Your own task, with a date or a link'))+key)]:[];
+ const general=shows('general')&&!(pageId==='common'&&beside())?[`<div>${openTasks(tasksOf('common')).map(r=>taskLine(r,datedTrack(r,width))).join('')}</div>`,...docs.map(r=>docLine(r,width)),add(newTask('common',tr('Your own task, with a date or a link'))+key)]:[];
  const newPaper=add(`<form id="newpaper" class="line">${icon('plus',13)}<input id="newpaper-title" name="title" placeholder="${esc(tr('New article'))}" aria-label="${esc(tr('New article'))}" autocomplete="off"></form>`);
- return `<section class="board"><div class="strip" style="--w:${width}px"><div><div class="r head"><span class="shift">${act(tr('Today'),'slide','0','link back')}${act(icon('back',14),'slide','-3','mini',tr('Earlier'))}${act(icon('next',14),'slide','3','mini',tr('Later'))}</span><div class="t">${monthNames(x,from,to)}</div></div>
+ const reading=pageId&&beside();
+ return `<section class="board${reading?' reading':''}" style="${beside()?`--names:${namesWide()}px`:''}">${landscape(width,namesWide())}<div class="floor">${reading?`<div class="article">${besidePage()}</div>`:''}<div class="strip" style="--w:${width}px"><div>
  <div class="lanes"><div class="lines">${gridLines(x,from,to)}</div>${lanesOf(first,width)}
  ${others.length?`<h3>${folding('others',moreOpen,tr('More articles ({0})',others.length))}</h3><div class="part" data-under="others">${moreOpen?lanesOf(others,width)+newPaper:''}</div>`:newPaper}
- ${calls.length?`<h3>${folding('calls',callsOpen,tr('Other applications')+(callsOpen?'':` (${calls.length})`))}</h3><div class="part" data-under="calls">${callsOpen?callRows.join(''):''}</div>`:''}${part(act(tr('General tasks'),'home','common','text'),general)}${general.length?'':add('<span></span>'+key)}</div></div></div></section>`;
+ ${calls.length?`<h3>${folding('calls',callsOpen,tr('Other applications')+(callsOpen?'':` (${calls.length})`))}</h3><div class="part" data-under="calls">${callsOpen?callRows.join(''):''}</div>`:''}${part(act(tr('General tasks'),'home','common','text'),general)}${general.length||reading?'':add('<span></span>'+key)}</div></div></div></div></section>`;
 }
 // Each collision is told once, from the application that has the most of them.
 function collisions(){
@@ -327,5 +347,5 @@ function looseEnds(){
 function planPage(){
  if(welcoming())return welcomePage();
  const papers=manual(of('article')),told=newsLine();
- return `${told?`<div class="bar plain">${told}</div>`:''}${board(papers,trackWidth())}<div class="below">${looseEnds()}</div>${shows('game')?'<div id="rain"></div>':''}`;
+ return `${told?`<div class="bar plain">${told}</div>`:''}${board(papers,trackWidth())}<div class="below">${looseEnds()}</div>`;
 }

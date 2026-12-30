@@ -38,7 +38,7 @@ function docsBlock(id){
  <div class="extra"><div>${others.length&&id!=='common'?`<select class="quietselect" data-attach="${esc(id)}" aria-label="${esc(tr('Link one that is here already …'))}">${opt('',tr('Link one that is here already …'),'')}${others.map(r=>opt(r.id,r.title)).join('')}</select>`:''}</div></div></div></section>`;
 }
 function appLine(r){
- return `<div class="line">${act(`${esc(r.title)}`,'panel',r.id,'text grow')}<small>${esc([chosen(r)?label(r):r.status==='interested'?label(r):'',r.due?pretty(r.due):span(r)].filter(Boolean).join(' · '))}</small></div>`;
+ return `<div class="line" data-of="${esc(r.id)}">${act(`${esc(r.title)}`,'panel',r.id,'text grow')}<small>${esc([chosen(r)?label(r):r.status==='interested'?label(r):'',r.due?pretty(r.due):span(r)].filter(Boolean).join(' · '))}</small></div>`;
 }
 // An application is tied to an article here or under Applying with, and only by the person.
 function appsBlock(id){

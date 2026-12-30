@@ -14,7 +14,7 @@ function season(){
  return {from,to,x:scale(from,to)};
 }
 function applyWidth(){
- const all=Math.min(1080,($('#main')?.clientWidth||1130)-51);
+ const all=Math.min(1280,($('#main')?.clientWidth||1130)-51);
  return innerWidth<=760?all:(all-278)*2/4.45;
 }
 // What speaks for a call is the line that begins with Why in its terms, or else what it is about.
@@ -52,7 +52,7 @@ function applyPage(){
  <select name="kind" aria-label="${esc(tr('Type'))}">${opt('conference',types.conference,'')+opt('school',types.school,'')+opt('grant',types.grant,'')}</select><label>${tr('Deadline')} <input type="date" name="due"></label><button class="btn solid">${tr('Add')}</button></form>
  <div class="bar"><span class="seg">${kinds.map(([v,l])=>`<button type="button" data-act="kind" data-value="${v}" aria-pressed="${filter.kind===v}">${l}</button>`).join('')}</span>
  <span class="grow"></span><p class="key"><span><i class="open"></i>${tr('Open for applications')}</span><span><i class="due"></i>${tr('Deadline')}</span><span><i class="ans"></i>${tr('Answer')}</span><span><i class="ev"></i>${tr('Takes place')}</span>${away?`<span><i class="away"></i>${tr('Already busy')}</span>`:''}</p></div>
- <section class="apps"><div class="a head"><span>${tr('Deadline')}</span><span></span><span></span><div class="t">${monthNames(sc.x,sc.from,sc.to,2)}</div><span></span></div>
+ <section class="apps"><div class="a head"><span>${tr('Deadline')}</span><span></span><span></span><div class="t">${monthNames(sc.x,sc.from,sc.to,applyWidth())}</div><span></span></div>
  ${mine.length?`<h3 class="g">${tr('Active')}</h3>${top(mine)}`:''}${decide}
  ${fold('no','{0} declined or rejected',byDate(all.filter(r=>['declined','rejected'].includes(r.status))))}
  ${fold('finished','{0} finished',byDate(all.filter(finished)))}${fold('passed','{0} passed without a decision',byDate(all.filter(r=>undecided(r)&&passed(r))))}</section>`;

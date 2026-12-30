@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({window:{},document:{querySelector(){},querySelectorAll:()=>[],addEventListener(){},documentElement:{}},navigator:{languages:['sv-SE']},localStorage:{getItem:()=>null},innerWidth:1440,setTimeout,clearTimeout});
 const run=code=>vm.runInContext(code,ctx);
-for(const name of ['icons','languages','languages/sv','app','plan','paper','apply','welcome','example','news','share','calendar'])run(fs.readFileSync('web/'+name+'.js','utf8'));
+for(const name of ['icons','languages','languages/sv','app','plan','paper','scene','apply','welcome','example','news','share','calendar'])run(fs.readFileSync('web/'+name+'.js','utf8'));
 const day=n=>{const d=new Date();d.setHours(12);d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')};
 const has=(html,...texts)=>texts.forEach(t=>assert.ok(html.includes(t),'missing '+t));
 const lacks=(html,...texts)=>texts.forEach(t=>assert.ok(!html.includes(t),'should not show '+t));
@@ -69,7 +69,7 @@ run(`today=()=>'${day(0)}'`);
 
 // Plan
 let html=run('planPage()');has(html,'class="key hint"');lacks(html,'data-act="share"');
-has(html,'class="board"','Fullt manus','class="app conference"','>Rita tabellen &lt;b&gt;</span>','Fler artiklar (1)','Resebudget','Gemensam mapp','Uppsala','Borttagna artiklar (1)');
+has(html,'class="board"','Fullt manus','class="app conference"','>Rita tabellen &lt;b&gt; <em>','Fler artiklar (1)','Resebudget','Gemensam mapp','Uppsala','Borttagna artiklar (1)');
 lacks(html,'Vad händer med priset?','Privat tanke','Nejkonferensen','Dold idé','>Sommarkursen','<b>','newpaper','class="key"','<h3>Konferenser');
 // A task without a date shows when its article is opened, and nowhere else in Plan
 lacks(html,'Sedan detta');
@@ -80,6 +80,23 @@ run("find('p').shared=false");html=run('planPage()');has(html,'Dold idé','Fullt
 // What is shown is chosen in the settings
 has(run('partTicks()'),'data-part="calls" checked','data-part="general" checked');
 has(run('planPage()'),'id="rain"');lacks(run("showing={game:false};planPage()"),'id="rain"');
+// The days that are near have more room than those further on, but on the page for others every day is alike
+assert.equal(run("(()=>{const x=scale(...range()),gap=(a,b)=>x(addDays(b))-x(addDays(a));return Math.round(gap(0,10)/gap(120,130))})()"),3);
+assert.equal(run("(()=>{sharing=true;const x=scale(...range()),gap=(a,b)=>x(addDays(b))-x(addDays(a)),n=Math.round(gap(0,10)/gap(120,130));sharing=false;return n})()"),1);
+// A date that has passed is never told as the one that comes next
+{const own={id:'e',kind:'conference',title:'Mötet',status:'applied',articles:[],related:[]};has(run(`track([${JSON.stringify({...own,due:day(-15),decision:day(20),start:day(150),end:day(151)})}],[],1400)`),`<em>${run(`pretty('${day(20)}')`)}</em>`)}
+// The signs in the landscape are for what is decided only, and today is always told
+html=run('planPage()');has(html,'class="days"','Idag ','data-sign="c"','Sök Uppsala');lacks(html,'data-sign="s"','data-sign="g"','class="article"');
+// An article takes the place of the names. The rows are the same as before, so nothing moves, and what is empty is asked for in one line
+{const rows=t=>t.split('class="strip"')[1].replace(/ chosen|title="[^"]*"/g,'').replace(/\s+/g,'');const before=html;html=run("pageId='p';planPage()");
+ has(html,'class="board reading"','class="article"','data-act="leave"','class="item sortable chosen"','class="adds"','data-value="p|journals"','Privat tanke');lacks(html.split('class="strip"')[0],'class="newjournal');
+ assert.equal(rows(html),rows(before));}
+// What grows beside the name tells how far the article has come
+has(run('planPage()'),'class="plant" title="Pågår · Fullt manus"');lacks(run('planPage()'),'<small>Fullt manus');has(run("moreOpen=true;const all=planPage();moreOpen=false;all"),'class="plant" title="Idé"');
+assert.equal(run('steps.every(s=>growth[s])'),true);
+// The same thing has the same mark on the timeline, in the article and on its sign, so that they are lit together
+{const page=run("pageId='p';planPage()");assert.ok(page.split('data-of="c"').length>=5,'sign twice, timeline and article');has(page,'data-order="t1"','data-of="t1"')}
+has(run("pageId='q';planPage()"),'class="item sortable chosen"');has(run("pageId='common';planPage()"),'Resebudget');run("pageId=''");
 run("showing={general:false,calls:false}");html=run('planPage()');lacks(html,'>Allmänna uppgifter<','Göm Uppsala i Plan');run('showing={}');
 run("find('c').hidden=true");lacks(run('planPage()'),'class="app conference"');has(run("unfoldedRows('p',500)"),'Visa Uppsala i Plan');run("find('c').hidden=false");
 run("find('s').status='applied'");
@@ -114,7 +131,8 @@ run("find('s').paper='p'");has(run("unfoldedRows('p',500)"),'Sommarkursen');run(
 html=run("unfoldedRows('p',500)");
 has(html,'Rita tabellen','Sedan detta','Uppsala','newtask');
 lacks(html,'Nejkonferensen','Gången','omgång 3');
-run("unfolded.add('p')");has(run('planPage()'),'class="item sortable unfolded"','aria-expanded="true"','Rita tabellen');run("unfolded.delete('p')");
+// A row unfolds for a quick look, and stays as tall when an article is opened
+run("unfolded.add('p')");has(run("pageId='q';const open=planPage();pageId='';open"),'unfolded','class="article"');has(run('planPage()'),'class="item sortable unfolded"','aria-expanded="true"','Rita tabellen');run("unfolded.delete('p')");
 
 // What the person decides to apply for, or is interested in, shows by itself, and can be hidden
 run("Object.assign(find('s'),{status:'interested',paper:'p'})");html=run('planPage()');has(html.split('Fler artiklar')[0],'app school faint','Sommarkursen');
@@ -148,7 +166,7 @@ run("find('c').status='accepted'");assert.equal(run("unanswered(find('c'))"),fal
 // How long something has waited shows after a week, and never on a shared page
 run("Object.assign(find('t2'),{waiting:true,since:addDays(-20)});find('p').journals=[{name:'Testbladet',status:'submitted',date:addDays(-47)}]");
 html=run('planPage()');has(html,'Hos Testbladet','<em>sedan ');assert.equal(html.split('<em>sedan ').length,3);
-run("find('t2').since=addDays(-3);find('p').journals[0].date=addDays(-2)");lacks(run('planPage()'),'<em>');
+run("find('t2').since=addDays(-3);find('p').journals[0].date=addDays(-2)");lacks(run('planPage()'),'<em>sedan');
 run("delete find('t2').waiting;delete find('t2').since;delete find('p').journals");
 // What the LLM found can be decided on in the list that tells of it
 run("news=['s','c'].map(id=>({id,kind:find(id).kind,title:find(id).title,added:true,changed:{}}));panelId='news|new'");
@@ -165,18 +183,18 @@ const long=Array.from({length:60},(_,i)=>'ord'+i).join(' ');has(run(`compare('${
 run("panelId=pageId='';for(const r of db)delete r.proposed");
 // A task for later stays out of Plan until the application is answered
 run("db.push({id:'l1',kind:'task',title:'Boka tåget dit',status:'todo',due:addDays(12),articles:[],related:['c'],after:'c',outcome:'yes'},{id:'l2',kind:'task',title:'Sök nästa i stället',status:'todo',articles:[],related:['c'],after:'c',outcome:'no'})");
-const inPlanNow=()=>['Boka tåget dit','Sök nästa'].map(t=>Number(run("unfolded.add('p');planPage()").includes(t))).join('');
+const inPlanNow=()=>['Boka tåget dit','Sök nästa'].map(t=>Number(run("innerWidth=700;unfolded.add('p');planPage()").includes(t))).join('');
 assert.equal(inPlanNow(),'00');
 html=run("appPanel(find('c'))[1]");has(html,'Blir aktuellt senare','Boka tåget dit','<small>Om det blir ja</small>','<small>Om det blir nej</small>','data-after="yes"');
 run("opened.add('l1')");has(run("appPanel(find('c'))[1]"),'data-act="wake"','data-value="l1|deadline"');run("opened.delete('l1')");
 lacks(run("opened.add('t5');commonPage()"),'data-after=','data-act="wake"');run("opened.delete('t5')");lacks(run("appPanel(find('g'))[1]"),'data-after="yes"');
 run("saved=find('c').status;find('c').status='accepted'");assert.equal(inPlanNow(),'10');run("find('c').status='rejected'");assert.equal(run("openTasks([find('l1'),find('l2')]).map(t=>t.id).join()+afterText(find('l1'))"),'l2Behövs inte längre: Uppsala');
-run("find('c').status=saved;unfolded.delete('p');db=db.filter(r=>!/^l\\d$/.test(r.id))");
+run("innerWidth=1440;find('c').status=saved;unfolded.delete('p');db=db.filter(r=>!/^l\\d$/.test(r.id))");
 // Tasks have their names on the timeline as long as there is room, then they are dots
 {const names=n=>run(`(track([],[],1400,Array.from({length:${n}},(_,i)=>({id:'e'+i,kind:'task',title:'Uppgift nummer '+i,status:'todo',due:addDays(30+i),articles:[],related:[]}))).match(/class="name /g)||[]).length`);
  assert.equal(names(5),5);assert.equal(names(9),6);}
 // Where a task belongs is changed in the window, not in Plan
-run("opened.add('t1');unfolded.add('p')");lacks(run('planPage()'),'Hör till');has(run('planPage()'),'data-value="t1|deadline"');has(run("pageId='p';paperPage()"),'Hör till');run("pageId='';opened.delete('t1');unfolded.delete('p')");
+run("innerWidth=700;opened.add('t1');unfolded.add('p')");lacks(run('planPage()'),'Hör till');has(run('planPage()'),'data-value="t1|deadline"');has(run("pageId='p';paperPage()"),'Hör till');run("innerWidth=1440;pageId='';opened.delete('t1');unfolded.delete('p')");
 // A task can be a deadline, with the mark and the name that the deadline of an application has
 run("db.push(...[1,2,3,4].map(n=>({id:'d'+n,kind:'task',title:n<4?'Steg '+n:'Specialnumret',status:'todo',due:addDays(20+n*20),deadline:n===4,articles:['p'],related:[],version:1})))");
 html=run("articleLane(find('p'),1400)");has(html,'>Specialnumret</span>','class="due"');

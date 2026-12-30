@@ -4,10 +4,12 @@
    When the pointer leaves, the hills sink back, everyone hops out and the umbrella goes behind the back again.
    It is drawn with thin lines on the paper of the page, so that it never takes over from the plan. */
 const ride=(()=>{
- const tall=156,floor=220,turn=Math.PI*2,deep=.152,stretch=1700,railFrom=900,railLong=470,railHigh=46,zoom=.56,small=.38,low=40,steepness=.05;
+ const tall=156,floor=220,turn=Math.PI*2,deep=.152,stretch=1700,railFrom=900,railLong=470,railHigh=46,zoom=.56,small=.5,low=40,steepness=.05;
  // The cloth gives way: pressed together it is wide and flat below, and springs back narrow and deep.
  const top=f=>{const w=306*(1+.13*f),t=-80*f,m=169*(1+.7*f),i=t*.45;return new Path2D(`M${w} ${t}C${w} ${t-150} ${m} -306 0 -306C${-m} -306 ${-w} ${t-150} ${-w} ${t}C${-w*.84} ${t-66} -152 ${i-66} -102 ${i}C-52 ${i-66} 52 ${i-66} 102 ${i}C152 ${i-66} ${w*.84} ${t-66} ${w} ${t}Z`)};
  const pole=long=>new Path2D(`M0 -340v${440+long}a58 58 0 0 0 116 0`);
+ // Where the figure stands at rest: on today, which may be scrolled away.
+ const rest=()=>Number(canvas.parentElement?.dataset.at??wide*.5);
  let canvas,pen,moved=0,byKeys=false,wide=0,last=0,frame=0,clock=0,looked=0;
  // How far the change from rest to ride has come, from 0 to 1, and whether someone is there to play or only to look.
  let change=0,playing=false,near=false,wake=0;
@@ -59,11 +61,11 @@ const ride=(()=>{
    pen=canvas.getContext('2d');
    const at=e=>e.clientX-canvas.getBoundingClientRect().left;
    // The row is as wide as the page, but only the figure in the middle of it wakes and can be pressed.
-   const touches=e=>Math.abs(at(e)-wide/2)<44;
+   const touches=e=>Math.abs(at(e)-rest())<27;
    canvas.addEventListener('pointermove',e=>{
      looked=at(e);moved=performance.now();
      if(playing)return;
-     const here=e.pointerType!=='touch'&&Math.abs(looked-wide/2)<120;
+     const here=e.pointerType!=='touch'&&Math.abs(looked-rest())<110;
      canvas.style.cursor=touches(e)?'pointer':'';
      if((here||near)&&!calm()){near=here;run()}
    });
@@ -78,6 +80,7 @@ const ride=(()=>{
    // The page may be drawn anew in the middle of a ride. Then the focus is only gone for a moment.
    canvas.addEventListener('blur',()=>setTimeout(()=>{if(byKeys&&document.activeElement!==canvas)leave()}));
    window.addEventListener('blur',leave);
+   window.addEventListener('scene',()=>{if(!frame&&wide)draw()});
    canvas.addEventListener('keydown',e=>{
      if(e.key==='Escape'&&playing){e.stopPropagation();return leave()}
      if(![' ','ArrowUp','Enter'].includes(e.key))return;
@@ -95,10 +98,10 @@ const ride=(()=>{
  }
  // The row grows with the hills, and the page follows so that they are seen.
  function room(){
-   const slot=canvas.parentElement,want=Math.round(mix(low,tall,smooth(change)))+'px';
-   if(!slot||slot.style.height===want)return;
-   slot.style.height=want;
-   if(playing)slot.scrollIntoView({block:'nearest'});
+   const slot=canvas.parentElement;
+   if(!slot)return;
+   slot.parentElement?.classList.toggle('riding',playing||change>.3);
+   canvas.style.top=Number(slot.dataset.ground)-tall+14+'px';
  }
  function fine(){
    const sharp=Math.min(2,devicePixelRatio||1);
@@ -217,7 +220,7 @@ const ride=(()=>{
    // After a hard landing they bounce once more, and a press in that little bounce is a jump.
    if(!rail&&off<=1.25&&hit>230){vy-=Math.min(110,hit*.26);air=.001;hop=true}
  }
- const spot=()=>mix(wide*.5,Math.max(wide*.27,80),smooth(change))/scale(),screen=at=>spot()+at-x;
+ const spot=()=>mix(rest(),Math.max(wide*.27,80),smooth(change))/scale(),screen=at=>spot()+at-x;
  function scatter(dt,went){
    bits=bits.filter(b=>{b.life-=dt;b.x+=b.vx*dt-went*.6;b.y+=b.vy*dt;b.vy+=(b.kind==='leaf'?70:330)*dt;if(b.kind==='leaf')b.y+=Math.sin(clock*7+b.shade*9)*26*dt;return b.life>0});
  }
@@ -243,7 +246,7 @@ const ride=(()=>{
    pen.restore();
  }
  function crown(kind){
-   pen.strokeStyle=faint;pen.fillStyle=paper;pen.lineWidth=2.2;pen.lineCap=pen.lineJoin='round';
+   pen.strokeStyle='#a3ad82';pen.fillStyle='#dde2c8';pen.lineWidth=2.2;pen.lineCap=pen.lineJoin='round';
    pen.beginPath();
    if(kind===0)pen.arc(0,-56,21,0,7);else if(kind===1){pen.moveTo(0,-88);pen.lineTo(17,-20);pen.lineTo(-17,-20);pen.closePath()}else pen.ellipse(0,-56,14,27,0,0,7);
    pen.fill();pen.stroke();
@@ -265,18 +268,18 @@ const ride=(()=>{
    pen.restore();
  }
  // A hill is a line. Under it is the paper of the page, which hides what is behind.
- function hill(step,height,colour){
+ function hill(fill,step,height,colour){
    const w=span(),under=floor+200;
    pen.beginPath();for(let sx=-5,i=0;sx<=w+step;sx+=step,i++)pen.lineTo(sx,height(sx,i));
    pen.strokeStyle=colour;pen.lineWidth=1.2/scale();pen.lineJoin='round';pen.stroke();
-   pen.lineTo(w+step,under);pen.lineTo(-5,under);pen.closePath();pen.fillStyle=paper;pen.fill();
+   pen.lineTo(w+step,under);pen.lineTo(-5,under);pen.closePath();pen.fillStyle=fill;pen.fill();
  }
  function world(){
    const g=grown();
    if(g<=0)return;
    const down=camera,far=rise,w=span();
    pen.save();pen.globalAlpha=g;
-   hill(24,sx=>floor-g*(62+24*Math.sin((sx+x*.25)*.0062)+12*Math.sin((sx+x*.25)*.0143+2))+far*.45,'#e0d8ca');
+   pen.globalAlpha=g*.32;hill('#d3d8bd',24,sx=>floor-g*(62+24*Math.sin((sx+x*.25)*.0062)+12*Math.sin((sx+x*.25)*.0143+2))+far*.45,'#d0d2b5');
    pen.globalAlpha=1;
    // Every tree comes up as it is reached.
    for(let n=Math.floor((x-spot()-60)/118);n<=(x+w-spot()+60)/118;n++){
@@ -288,7 +291,7 @@ const ride=(()=>{
    pen.globalAlpha=g;
    const from=x-spot();surface=[];
    for(let sx=-5;sx<=w+10;sx+=10)surface.push(ground(from+sx)+down);
-   hill(10,(sx,i)=>surface[i],line);
+   hill('#c5cda9',10,(sx,i)=>surface[i],'#a9b38a');
    pen.globalAlpha=1;rails(g,down);for(const t of things(x-spot()-80,x+w))show(t,g,down);
    pen.restore();
  }
@@ -296,7 +299,7 @@ const ride=(()=>{
  function grass(){
    const w=span(),left=x-spot(),reach=mix(74,w,smooth(change)),thick=1.05/scale();
    pen.lineCap='round';pen.lineWidth=thick;
-   for(const [part,colour] of [[0,'#bdb5a0'],[1,'#98977d']]){
+   for(const [part,colour] of [[0,'#aab389'],[1,'#8d996c']]){
      pen.strokeStyle=colour;pen.beginPath();
      for(let n=Math.floor(Math.max(left,x-reach)/6);n*6<Math.min(left+w,x+reach);n++){
        if((chance(n+.83)>.68?1:0)!==part)continue;
@@ -373,7 +376,7 @@ const ride=(()=>{
  function draw(){
    if(!wide)return;
    pen.clearRect(0,0,wide,tall);
-   const z=scale(),w=span(),see=()=>{pen.save();pen.translate(0,mix(tall-12,124,smooth(change)));pen.scale(z,z);pen.translate(0,-floor)};
+   const z=scale(),w=span(),see=()=>{pen.save();pen.translate(0,mix(tall-10,124,smooth(change)));pen.scale(z,z);pen.translate(0,-floor)};
    see();world();grass();pen.restore();
    see();
    for(const c of crew)if(!c.joined&&!c.thrown&&change){const sx=screen(c.at);if(sx>-40&&sx<w+40)friend(c,crew.indexOf(c),sx,ground(c.at)+camera-Math.abs(Math.sin(clock*5))*6,0,grown(),-2.4)}

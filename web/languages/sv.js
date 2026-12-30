@@ -19,6 +19,7 @@ languages.sv={name:'Svenska',locale:'sv-SE',today:['idag'],tomorrow:['imorgon'],
 // The frame
 'Plan':'Plan','Applications':'Ansökningar','Search':'Sök','Main menu':'Huvudmeny','Bring out the sun':'Ta fram solen','Put up the umbrella':'Fäll upp paraplyet','Language':'Språk','Back up':'Säkerhetskopiera','Close':'Stäng',
 'Search everything (⌘ K)':'Sök i allt (⌘ K)','Search everything in the plan':'Sök i hela planen','No matches.':'Inga träffar.',
+'Today {0}':'Idag {0}','Apply: {0}':'Sök {0}','All articles':'Alla artiklar','Add:':'Lägg till:','manuscript':'manus','co-authors':'medförfattare','journal':'tidskrift','document':'dokument','notes':'anteckning',
 'Undo':'Ångra','Add':'Lägg till','Open':'Öppna','Share':'Dela','Change':'Byt','Restore':'Återställ','Details':'Detaljer','Name':'Namn','Title':'Titel','Type':'Typ','Link':'Länk','Note':'Anteckning','Notes':'Anteckningar','Status':'Läge','Date':'Datum','date':'datum','Today':'I dag','Earlier':'Tidigare','Later':'Senare',
 // Plan
 'Settings':'Inställningar',

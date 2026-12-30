@@ -6,16 +6,17 @@ function route(){
  let path='';
  try{path=decodeURIComponent(location.hash.slice(1))}catch{}
  const [page,id]=path.split('/'),from=view,over=page==='article'?live(id):page==='other'?'common':'';
- const under=over?view:page==='applications'?'apply':'plan';
+ const under=over?beside()?'plan':view:page==='applications'?'apply':'plan';
  const same=over===pageId;
- view=under;pageId=over;
+ const turn=beside()&&view==='plan'&&under==='plan'&&!same?beforeTurn():null;view=under;pageId=over;
  const place=[view,welcoming(),example].join(),old=shown&&shown!==place?leavingPage():null;
  shown=place;
  if(under!==from)window.scrollTo(0,0);
- if(over)openSheet(same);
+ if(over&&!beside())openSheet(same);
  render();
+ if(!old)turnTo(turn);
  if(old)swoosh(old,under===from?0:under==='plan'?-1:1);
- if(over&&!same){sheet.scrollTop=0;sheet.focus()}
+ if(over&&!same){if(beside()){if($('.floor').getBoundingClientRect().top<40)window.scrollTo({top:0,behavior:calm()?'auto':'smooth'})}else{sheet.scrollTop=0;sheet.focus()}}
  if(!over){if(!usable(sheet))list='';hideSheet()}
 }
 /* The page that is left slips away to one side while the next comes in from the other, and the line under the tabs follows. */
@@ -39,6 +40,37 @@ function swoosh({ghost,aside,line},way){
  const now=$('.current i'),to=now?.getBoundingClientRect();
  if(line&&to&&line.left!==to.left)now.animate([{transform:`translateX(${line.left-to.left}px) scaleX(${line.width/to.width})`},{transform:'none'}],{duration:340,easing:'cubic-bezier(.3,.1,.2,1)'});
 }
+// The names give way to the article, and the rest of the plan steps back. Everything stays where it is and only fades.
+const dimmed='.board :is(.item .t,.s .t),.land>g';
+function beforeTurn(){
+ if(calm()||!$('.floor'))return null;
+ const ghost=$('.article')?.cloneNode(true);
+ if(ghost){ghost.inert=true;ghost.setAttribute('aria-hidden','true');ghost.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'))}
+ return {ghost,tall:$('.floor').offsetHeight,seen:[...document.querySelectorAll(dimmed)].map(el=>getComputedStyle(el).opacity),chosen:$('.item.chosen')?.dataset.order};
+}
+function turnTo(old){
+ if(!old)return;
+ const time={duration:300,easing:'cubic-bezier(.4,0,.2,1)'},quick={...time,duration:170},floor=$('.floor'),box=$('.article');
+ const now=[...document.querySelectorAll(dimmed)];
+ if(now.length===old.seen.length)now.forEach((el,n)=>{const to=getComputedStyle(el).opacity;if(to!==old.seen[n])el.animate({opacity:[old.seen[n],to]},time)});
+ const names=document.querySelectorAll('.strip :is(.what,.s>:not(.t),h3)');
+ if(old.ghost){
+   old.ghost.classList.add('leaves');floor.append(old.ghost);
+   old.ghost.animate({opacity:[1,0]},{...quick,fill:'forwards'}).onfinish=()=>old.ghost.remove();
+ }else names.forEach(el=>el.animate([{opacity:1,visibility:'visible'},{opacity:0,visibility:'visible'}],quick));
+ if(box){
+   if(!old.ghost)box.animate({backgroundColor:['#fffdf900','#fffdf9']},quick);
+   for(const el of box.children)el.animate({opacity:[0,1]},{...time,duration:240,delay:110,fill:'backwards'});
+ }else names.forEach(el=>el.animate({opacity:[0,1]},{...time,duration:240,delay:90,fill:'backwards'}));
+ // A row that is unfolded shows its names on the timeline while an article covers the ones beside it.
+ if(!box||!old.ghost)document.querySelectorAll(box?'.unfolded>.r .app':'.unfolded>.unfold>div').forEach(el=>el.animate({opacity:[0,1]},time));
+ const row=$('.item.chosen>.r');if(row&&old.chosen!==pageId)row.animate({backgroundColor:['#c08a2600','#c08a2612']},time);
+ // The page grows and shrinks calmly too, so that the window does not lose its place.
+ const tall=floor.offsetHeight;
+ if(Math.abs(tall-old.tall)>2){floor.style.overflow='clip';floor.animate({height:[old.tall+'px',tall+'px']},time).onfinish=()=>{floor.style.overflow=''}}
+}
+document.addEventListener('click',e=>{const row=e.target.closest?.('.reading .item:not(.chosen)');if(row)goHome(row.dataset.order)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pageId&&beside()&&!topmost()&&!editing())closeSheet()});
 const appear=el=>{if(el&&!calm())el.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'})};
 const arrive=async()=>{await flush();closePanel(false);route()};
 const here=()=>decodeURIComponent(location.hash.slice(1));
@@ -124,7 +156,7 @@ function render(){
  ${settings()}${act(icon('backup',17),'backup','','mini',tr('Back up'))}</div>`;
  $('#main').className=view;
  $('#main').innerHTML=exampleBar()+{plan:planPage,apply:applyPage}[view]();
- if(pageId)sheet.querySelector('.content').innerHTML=pageId==='common'?commonPage():paperPage();
+ if(pageId&&!beside())sheet.querySelector('.content').innerHTML=pageId==='common'?commonPage():paperPage();
  placeStrip();ride.place();
  if(panelId)drawPanel();
  for(const d of document.querySelectorAll('details'))if(folds.includes(foldKey(d)))d.open=true;
@@ -263,6 +295,7 @@ async function useDraft(id,docId){
 }
 const actions={
  weather:changeWeather,
+ bring:v=>{const [id,key]=v.split('|');asked.add(id+key);if(key==='manuscript')return showPanel(id,'draft');render();const el=$({notes:'.article [data-field=notes]',coauthors:'.article [data-field=coauthors]',journals:'#newjournal',docs:'#newdoc-'+CSS.escape(id)}[key]);el?.focus()},
  page:v=>{if(planned())greeting=again=false;go(v)},
  setup:()=>{again=planned();greeting=true;closePickers(null);go('')},home:goHome,panel:v=>showPanel(v),close:()=>closePanel(),leave:closeSheet,search:openSearch,
  hit:v=>{finder.close();showPanel(v)},
