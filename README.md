@@ -6,8 +6,7 @@
 
 <p align="center">
   A planner for PhD students and postdocs.<br>
-  Articles, tasks, conferences and grants on one timeline.
-
+  Articles, tasks, conferences and grants on one timeline. <br>
   Live demo <a href="https://dfornis.github.io/Paraplui/"><b>here.</b></a>
 </p>
 
