@@ -294,7 +294,7 @@ async function useDraft(id,docId){
  if(await change(id,{manuscript:docId,related}))closePanel();
 }
 const actions={
- weather:changeWeather,
+ weather:changeWeather,hill:v=>placeSign(v,'due',!onHill(find(v),'due')),
  bring:v=>{const [id,key]=v.split('|');asked.add(id+key);if(key==='manuscript')return showPanel(id,'draft');render();const el=$({notes:'.article [data-field=notes]',coauthors:'.article [data-field=coauthors]',journals:'#newjournal',docs:'#newdoc-'+CSS.escape(id)}[key]);el?.focus()},
  page:v=>{if(planned())greeting=again=false;go(v)},
  setup:()=>{again=planned();greeting=true;closePickers(null);go('')},home:goHome,panel:v=>showPanel(v),close:()=>closePanel(),leave:closeSheet,search:openSearch,

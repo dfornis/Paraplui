@@ -28,7 +28,7 @@ TEXT = set(DATES) | {
     "question", "stage", "paper", "series", "coauthors", "discuss", "since", "after", "outcome",
 }
 FIELDS = TEXT | {"version", "articles", "related", "shared", "position", "overview", "hidden", "pinned", "removed",
-                 "journals", "month", "waiting", "deadline", "onpage", "proposed"}
+                 "journals", "month", "waiting", "deadline", "onpage", "signs", "proposed"}
 # What the LLM can suggest another value for. The person approves each one in the app.
 PROPOSABLE = {"title", "status", "stage", "description", "notes", "coauthors", "journals", "url", "country", "certainty",
               "month", *DATES}
@@ -187,6 +187,12 @@ def _validate(item, kinds):
     for field, kind in (("month", "task"), ("waiting", "task"), ("deadline", "task"), ("since", "task"), ("after", "task"), ("outcome", "task"), ("onpage", "article"), ("coauthors", "article"), ("discuss", "article")):
         if item.get(field) and item["kind"] != kind:
             raise Problem("{0} belongs to another kind of record.", field)
+    # Which of its days stand in the landscape over the plan, where something else has been chosen than what is there by itself.
+    # For an article it is about the last day of a revision.
+    if "signs" in item:
+        days = {"task": ("due",), "article": ("due",), "resource": ()}.get(item["kind"], ("due", "decision", "start"))
+        if not isinstance(item["signs"], dict) or not all(k in days and isinstance(v, bool) for k, v in item["signs"].items()):
+            raise Problem("Invalid choice of days for the landscape.")
     # The one row in the plan where a task or application is placed.
     if item.get("paper") and item["paper"] != COMMON and kinds.get(item["paper"]) != "article":
         raise Problem("Choose an article that exists, or common.")

@@ -1,13 +1,25 @@
 'use strict';
 /* The landscape over the plan. It is the line of time itself: the ground carries the dates, and the signs
-   stand on their days, for what is decided. The small figure stands on today, and a click on it begins the ride. */
-const decided=()=>db.filter(r=>opp(r)&&chosen(r)&&!finished(r)&&!r.hidden).concat(of('article').flatMap(revisions));
-function signs(){
- return decided().flatMap(r=>[
-   r.due>=today()&&!['applied','accepted','granted','to-attend'].includes(r.status)&&{d:r.due,when:(roughDate(r)?tr('c.')+' ':'')+pretty(r.due),text:r.kind==='journal'?r.title:tr('Apply: {0}',eventName(r)),r},
-   r.start&&(r.end||r.start)>=today()&&{d:r.start<today()?today():r.start,when:tight(r),text:r.title,r,town:true}
- ]).filter(Boolean).sort((a,b)=>a.d.localeCompare(b.d));
+   stand on their days, for what is decided and for what the person has put there. The small figure stands on today, and a click on it begins the ride. */
+const onHill=(r,part)=>r.signs?.[part]??(r.kind==='journal'||opp(r)&&chosen(r)&&part!=='decision');
+const clip=text=>text.length>44?text.slice(0,42).trimEnd()+'…':text;
+// The days of a record that can stand there: only those that are ahead, each for itself.
+function signsOf(r){
+ if(r.kind==='task'){
+   if(!active(r)||done(r)||sleeping(r)||!r.due||r.due<today())return [];
+   return [{part:'due',d:r.month&&monthStart(r.due)>today()?monthStart(r.due):r.month?today():r.due,when:dueText(r),text:clip(r.title),r,look:r.deadline?'due':'dot'}];
+ }
+ if(r.kind!=='journal'&&(!opp(r)||!active(r)||closed(r)||finished(r)||r.hidden))return [];
+ return [
+   r.due>=today()&&!['applied','accepted','granted','to-attend'].includes(r.status)&&{part:'due',d:r.due,when:(roughDate(r)?tr('c.')+' ':'')+pretty(r.due),text:r.kind==='journal'?r.title:tr(undecided(r)?'Perhaps: {0}':'Apply: {0}',eventName(r)),r,look:'due'},
+   r.decision>=today()&&{part:'decision',d:r.decision,when:pretty(r.decision),text:tr('Answer: {0}',eventName(r)),r,look:'ans'},
+   r.start&&(r.end||r.start)>=today()&&{part:'start',d:r.start<today()?today():r.start,when:tight(r),text:r.title,r,look:'ev'}
+ ].filter(Boolean);
 }
+const signs=()=>db.filter(r=>r.kind!=='article').concat(of('article').flatMap(revisions)).flatMap(signsOf).filter(s=>onHill(s.r,s.part)).sort((a,b)=>a.d.localeCompare(b.d));
+// The same choice without dragging, for one day at a time.
+const partNames={due:tr('Deadline'),decision:tr('Answer'),start:tr('Takes place')};
+const signTicks=r=>{const all=signsOf(r);return all.length?`<span class="hill"><small>${tr('In the landscape')}</small>${all.map(s=>`<label><input type="checkbox" data-hill="${esc(r.id+'|'+s.part)}" ${onHill(r,s.part)?'checked':''}>${partNames[s.part]}</label>`).join('')}</span>`:''};
 const tight=r=>!r.end||r.end===r.start?pretty(r.start):r.start.slice(0,7)===r.end.slice(0,7)?Number(r.start.slice(8))+'–'+pretty(r.end):pretty(r.start)+' – '+pretty(r.end);
 const measure=document.createElement?.('canvas').getContext('2d');
 const long=(text,bold)=>{if(!measure)return text.length*6;measure.font=`${bold?600:400} 11px Inter,system-ui,-apple-system,sans-serif`;return measure.measureText(text).width};
@@ -50,9 +62,9 @@ function landscape(width,names){
  const posts=[],boards=[];
  for(const s of list){
    const y=g-38-s.n*22,foot=G(s.at)+3,off=mine(s.r)?'':' class="off"',lean=s.flip?-3:3;
-   posts.push(`<g${off}><path class="stalk" d="M${s.at} ${foot}Q${s.at+lean} ${(foot+y)/2} ${s.at} ${y+7}"/><path class="leaf" d="M${s.at+lean*.3} ${foot-9}q${lean*1.6} -5.500 ${lean*3} -4.500q${-lean*.6} 4.500 ${-lean*3} 4.500"/>${s.town?`<g transform="translate(${s.at+7} ${G(s.at+18)+2})"><path d="M0 0v-11l7-6 7 6V0ZM15.500 0v-16l5.500-5 5.500 5V0Z" fill="#6d8194"/><path d="M5 0v-5h4v5ZM19-11h4v4h-4Z" fill="#f3ead6"/></g>`:''}</g>`);
+   posts.push(`<g data-post="${esc(s.r.id+'|'+s.part)}"${off}><path class="stalk" pathLength="1" d="M${s.at} ${foot}Q${s.at+lean} ${(foot+y)/2} ${s.at} ${y+7}"/><path class="leaf" d="M${s.at+lean*.3} ${foot-9}q${lean*1.6} -5.500 ${lean*3} -4.500q${-lean*.6} 4.500 ${-lean*3} 4.500"/>${s.look==='ev'?`<g transform="translate(${s.at+7} ${G(s.at+18)+2})"><path d="M0 0v-11l7-6 7 6V0ZM15.500 0v-16l5.500-5 5.500 5V0Z" fill="#6d8194"/><path d="M5 0v-5h4v5ZM19-11h4v4h-4Z" fill="#f3ead6"/></g>`:''}</g>`);
    const bud=s.flip?s.at-10:s.at+10,start=s.flip?s.at-18:s.at+18;
-   boards.push(`<g data-of="${esc(moveKey(s.r))}" data-sign="${esc(s.r.kind==='journal'?'':s.r.id)}"${off}><path class="blade" data-at="${s.at},${y},${s.flip?1:''}" d="${blade(s.at,y,s.w,s.flip)}"/>${s.town?`<rect class="bud" x="${bud-2.5}" y="${y-3}" width="5" height="6" rx="1.300"/>`:`<path class="bud" d="M${bud} ${y-3.5}l3.500 3.500-3.500 3.500-3.500-3.500Z"/>`}<text x="${start}" y="${y+4}" ${s.flip?'text-anchor="end"':''}><tspan class="when">${esc(s.when)}</tspan><tspan dx="5">${esc(s.text)}</tspan></text></g>`);
+   boards.push(`<g data-of="${esc(moveKey(s.r))}" data-sign="${esc(s.r.kind==='journal'?'':s.r.id)}" data-lift="${esc(s.r.id+'|'+s.part)}"${off}><path class="blade${undecided(s.r)?' perhaps':''}" data-at="${s.at},${y},${s.flip?1:''}" d="${blade(s.at,y,s.w,s.flip)}"/>${s.look==='ev'?`<rect class="bud" x="${bud-2.5}" y="${y-3}" width="5" height="6" rx="1.300"/>`:s.look==='due'?`<path class="bud" d="M${bud} ${y-3.5}l3.500 3.500-3.500 3.500-3.500-3.500Z"/>`:`<circle class="bud of-${s.look}" cx="${bud}" cy="${y}" r="${s.look==='ans'?2.6:3}"/>`}<text x="${start}" y="${y+4}" ${s.flip?'text-anchor="end"':''}><tspan class="when">${esc(s.when)}</tspan><tspan dx="5">${esc(s.text)}</tspan></text></g>`);
  }
  // The weeks that are near have their Mondays written out, and after them the months are enough. Over the names there are no days.
  const marks=[];
@@ -64,7 +76,7 @@ function landscape(width,names){
  return `<div class="scene" style="height:${tall}px">
  <svg class="far" width="${all}" height="${tall}" aria-hidden="true"><path d="${wave(u=>g-34+17*Math.sin(u/205+1),all)}" fill="#f0eee1"/><path d="${wave(u=>g-15+11*Math.sin(u/139+4),all)}" fill="#e3e5d2"/></svg>
  <svg class="land" width="${all}" height="${tall}">${posts.join('')}<path d="${wave(G,all)}" fill="#c5cda9"/>${boards.join('')}<path d="M${now} ${g+4}V${tall}" stroke="var(--gold)" stroke-width="2"/></svg>
- ${shows('game')?`<div id="rain" data-ground="${g-4}"></div>`:''}</div><div class="days"><span class="shift">${act(icon('back',14),'slide','-2','mini',tr('Earlier'))}${act(icon('next',14),'slide','2','mini',tr('Later'))}<span class="grow"></span>${act(esc(day),'slide','0','back')}</span>
+ ${shows('game')?`<div id="rain" style="height:${tall}px" data-ground="${g-4}"></div>`:''}</div><div class="days"><span class="shift">${act(icon('back',14),'slide','-2','mini',tr('Earlier'))}${act(icon('next',14),'slide','2','mini',tr('Later'))}<span class="grow"></span>${act(esc(day),'slide','0','back')}</span>
  <div><svg class="earth" width="${width}" height="24">${days}<path d="M${now-names} 0V24" stroke="var(--gold)" stroke-width="2"/>${names?'':`<text class="day" x="${now+5}" y="16">${esc(day)}</text>`}</svg></div></div>`;
 }
 // The landscape goes with the plan when that is scrolled, and what is far away goes more slowly.

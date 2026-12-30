@@ -185,7 +185,7 @@ const journalDates={submitted:tr('submitted'),revision:tr('due by')};
 // Each journal with its state after it, in the same words as in the window. Dates stay on this computer: the shared page asks for the names only.
 const journalText=(r,dates=true)=>['published','accepted','revision','submitted','considered'].flatMap(s=>(r.journals||[]).filter(j=>j.status===s).map(j=>`${j.name} (${journalStates[s]}${dates&&j.date&&journalDates[s]?', '+(s==='revision'?journalDates[s]+' ':'')+pretty(j.date):''})`));
 // A revision has a last day like an application and is drawn the same way.
-const revisions=a=>(a?.journals||[]).filter(j=>j.status==='revision'&&j.date).map(j=>({id:a.id,kind:'journal',title:tr('Revision: {0}',j.name.replaceAll(',','')),status:'revision',due:j.date}));
+const revisions=a=>(a?.journals||[]).filter(j=>j.status==='revision'&&j.date).map(j=>({id:a.id,kind:'journal',title:tr('Revision: {0}',j.name.replaceAll(',','')),status:'revision',due:j.date,signs:a.signs}));
 // The article follows its journals: sent in, published, or back on the desk.
 function stageAfter(a,list,status){
  const has=s=>list.some(j=>s.includes(j.status)),now=a.stage||'in-progress';
@@ -276,7 +276,7 @@ async function save(r,redraw=true){
 const change=(id,fields)=>save({id,version:find(id).version,...fields});
 // Save and offer the way back to exactly what the fields were.
 async function changeWithUndo(id,fields,msg){
- const before=find(id),asleep=laterTasks(db).filter(t=>t.id!==id).map(t=>t.id),back=Object.fromEntries(Object.keys(fields).map(k=>[k,before[k]??(['hidden','pinned','removed','waiting','month','deadline','onpage'].includes(k)?false:k==='journals'?[]:k==='proposed'?{}:'')]));
+ const before=find(id),asleep=laterTasks(db).filter(t=>t.id!==id).map(t=>t.id),back=Object.fromEntries(Object.keys(fields).map(k=>[k,before[k]??(['hidden','pinned','removed','waiting','month','deadline','onpage'].includes(k)?false:k==='signs'?{}:k==='journals'?[]:k==='proposed'?{}:'')]));
  if(!await change(id,fields))return;
  // What was waiting for this is told of, since it turns up in Plan by itself.
  const woke=openTasks(asleep.map(find));

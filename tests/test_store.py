@@ -106,6 +106,16 @@ class StoreTest(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 store.save(bad)
 
+    def test_the_days_in_the_landscape_are_kept(self):
+        store.seed([ARTICLE, TASK])
+        call = store.save({"kind": "conference", "title": "Mötet", "signs": {"due": False, "decision": True}})
+        self.assertEqual(call["signs"], {"due": False, "decision": True})
+        self.assertEqual(store.save({"id": call["id"], "version": 1, "signs": {}})["signs"], {})
+        self.assertEqual(store.save({"id": "idea", "version": 1, "signs": {"due": True}})["signs"], {"due": True})
+        for kind, wrong in (("task", {"start": True}), ("conference", {"due": "ja"}), ("conference", True), ("conference", {"opens": True})):
+            with self.assertRaises(ValueError, msg=wrong):
+                store.save({"kind": kind, "title": "Fel", "signs": wrong})
+
     def test_journals_are_validated(self):
         store.seed([ARTICLE, TASK])
         good = [{"name": "Testtidskriften", "status": "revision", "url": "https://example.org", "date": "2027-03-01"}]

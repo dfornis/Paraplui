@@ -82,7 +82,7 @@ function togetherBlock(r){
 function appPanel(r){
  const later=laterRounds(r),hits=clashes(r),names={opens:tr('Opens'),due:tr('Deadline'),decision:tr('Answer'),start:tr('Starts'),end:tr('Ends')};
  const block=(name,body)=>`<section><h3>${name}</h3>${body}</section>`,own=manual(db.filter(t=>t.kind==='task'&&t.related?.includes(r.id)));
- return [field(r,'title',tr('Name'),'one headline'),`${asksBlock(r,own)}<div class="two state"><div class="bar"><small>${types[r.kind]}${r.country?' · '+esc(r.country):''}</small>${undecided(r)?quick(r,['applied']):statusChoice(r)}${chosen(r)||going(r)?`<label>${tr('Applying with')} ${applyingWith(r)}</label>`:''}</div><div class="bar">${chosen(r)||r.status==='interested'?`<label><input type="checkbox" data-visible="${esc(r.id)}" ${r.hidden?'':'checked'}>${tr('Show in Plan')}</label>`:''}</div></div>
+ return [field(r,'title',tr('Name'),'one headline'),`${asksBlock(r,own)}<div class="two state"><div class="bar"><small>${types[r.kind]}${r.country?' · '+esc(r.country):''}</small>${undecided(r)?quick(r,['applied']):statusChoice(r)}${chosen(r)||going(r)?`<label>${tr('Applying with')} ${applyingWith(r)}</label>`:''}</div><div class="bar">${chosen(r)||r.status==='interested'?`<label><input type="checkbox" data-visible="${esc(r.id)}" ${r.hidden?'':'checked'}>${tr('Show in Plan')}</label>`:''}${signTicks(r)}</div></div>
  ${hits.length?`<p class="late">${tr('Overlaps with {0}',esc(hits.map(a=>a.title).join(', ')))}</p>`:''}
  <div class="dates">${Object.entries(names).map(([k,l])=>`<label>${l}${dateField(r,k,l)}</label>`).join('')}</div>
  ${unsure(r)?`<p class="soft">${r.certainty==='awaited'?tr('Not announced yet.'):r.certainty==='check-terms'?tr('The terms need checking.'):tr('Uncertain: {0}',esc(r.certainty))}</p>`:''}

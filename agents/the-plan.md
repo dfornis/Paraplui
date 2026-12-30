@@ -55,5 +55,5 @@ A task that only makes sense if something else happens has `after`: the ID of an
 - New applications from you are `undecided`. Never choose for the person.
 - Come up with no tasks on your own, and do not fill in steps that seem likely. A task that the person has told you about or asked for word for word is `todo`. If they ask you to find what is left to do, tell them what you find, and save only what they choose. Look first if there is a task that says nearly the same, and then add none.
 - Steps on the way for an article, such as a complete draft or sending it to a journal, are tasks with a month. Add them when the person has told you their timetable, and never make one up.
-- Do not change `shared`, `onpage`, `discuss`, `hidden`, `pinned`, `paper` or `position` unless they ask.
+- Do not change `shared`, `onpage`, `discuss`, `hidden`, `pinned`, `signs`, `paper` or `position` unless they ask. `signs` tells which days stand in the landscape over the plan, such as `{"decision": true, "due": false}`. The days are `due`, `decision` and `start`. Without it the deadline and the days of what they have decided to apply for are there.
 - A search result, a file name or a deadline does not prove that the person has applied, been accepted or taken part.

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({window:{},document:{querySelector(){},querySelectorAll:()=>[],addEventListener(){},documentElement:{}},navigator:{languages:['sv-SE']},localStorage:{getItem:()=>null},innerWidth:1440,setTimeout,clearTimeout});
 const run=code=>vm.runInContext(code,ctx);
-for(const name of ['icons','languages','languages/sv','app','plan','paper','scene','apply','welcome','example','news','share','calendar'])run(fs.readFileSync('web/'+name+'.js','utf8'));
+for(const name of ['icons','languages','languages/sv','app','plan','paper','scene','lift','apply','welcome','example','news','share','calendar'])run(fs.readFileSync('web/'+name+'.js','utf8'));
 const day=n=>{const d=new Date();d.setHours(12);d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')};
 const has=(html,...texts)=>texts.forEach(t=>assert.ok(html.includes(t),'missing '+t));
 const lacks=(html,...texts)=>texts.forEach(t=>assert.ok(!html.includes(t),'should not show '+t));
@@ -91,6 +91,16 @@ html=run('planPage()');has(html,'class="days"','Idag ','data-sign="c"','Sök Upp
 {const rows=t=>t.split('class="strip"')[1].replace(/ chosen|title="[^"]*"/g,'').replace(/\s+/g,'');const before=html;html=run("pageId='p';planPage()");
  has(html,'class="board reading"','class="article"','data-act="leave"','class="item sortable chosen"','class="adds"','data-value="p|journals"','Privat tanke');lacks(html.split('class="strip"')[0],'class="newjournal');
  assert.equal(rows(html),rows(before));}
+// What the person has put in the landscape stands there, and what has been taken away does not, whatever is decided
+{const up=(id,part,signs)=>run(`{const r=find('${id}');r.signs=${JSON.stringify(signs)};const page=planPage();delete r.signs;page}`).includes(`data-lift="${id}|${part}"`);
+ assert.deepEqual([up('t1','due'),up('t1','due',{due:true}),up('t2','due',{due:true})],[false,true,false]);
+ // Every day is chosen for itself
+ assert.deepEqual([up('c','due'),up('c','start'),up('c','due',{due:false}),up('c','start',{due:false})],[true,true,false,true]);
+ run("find('c').decision=addDays(40)");assert.deepEqual([up('c','decision'),up('c','decision',{decision:true})],[false,true]);
+ has(run("appPanel(find('c'))[1]"),'data-hill="c|due" checked','data-hill="c|decision" >','data-hill="c|start" checked');run("delete find('c').decision");
+ run("find('s').status='interested'");assert.deepEqual([up('s','due'),up('s','due',{due:true}),up('s','start',{due:true})],[false,true,false]);
+ has(run("find('s').signs={due:true};const page=planPage();delete find('s').signs;find('s').status='undecided';page"),'Kanske: Sommarkursen','blade perhaps');
+ has(run("opened.add('t1');pageId='p';const page2=planPage();pageId='';opened.delete('t1');page2"),'data-act="hill" data-value="t1"');}
 // What grows beside the name tells how far the article has come
 has(run('planPage()'),'class="plant" title="Pågår · Fullt manus"');lacks(run('planPage()'),'<small>Fullt manus');has(run("moreOpen=true;const all=planPage();moreOpen=false;all"),'class="plant" title="Idé"');
 assert.equal(run('steps.every(s=>growth[s])'),true);
