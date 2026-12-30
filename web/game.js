@@ -1,7 +1,7 @@
 'use strict';
-/* A small game under the plan. Someone sleeps standing. A click, and they pull an umbrella from behind their back and jump in, and hills grow up to ride on.
+/* A small game in the landscape over the plan. Someone sleeps standing, and holds an umbrella whose pole is the line of today. A click, and the line is drawn up into the pole, they turn the umbrella over and jump in, and hills grow up to ride on.
    Press to jump, and keep holding to turn a somersault. Press anew in the air and hold, and the umbrella is a parachute that all hang from. There is nothing to lose and nothing to count.
-   When the pointer leaves, the hills sink back, everyone hops out and the umbrella goes behind the back again.
+   When the pointer leaves, the hills sink back, everyone hops out and the umbrella is the line of today again.
    It is drawn with thin lines on the paper of the page, so that it never takes over from the plan. */
 const ride=(()=>{
  const tall=156,floor=220,turn=Math.PI*2,deep=.152,stretch=1700,railFrom=900,railLong=470,railHigh=46,zoom=.56,small=.5,low=40,steepness=.05;
@@ -13,11 +13,13 @@ const ride=(()=>{
  let canvas,pen,moved=0,byKeys=false,wide=0,last=0,frame=0,clock=0,looked=0;
  // How far the change from rest to ride has come, from 0 to 1, and whether someone is there to play or only to look.
  let change=0,playing=false,near=false,wake=0;
+ // How much of the line of today has been drawn up into the pole. Not until all of it is there is the umbrella lifted.
+ let drawn=0,shown=0;
  let x=0,y=floor+7,vx=0,vy=0,air=0,onRail=false,spin=0,tilt=0,camera=0,rise=0,held=false,wants=0,joy=0,dizzy=0,squash=0,spring=0,hop=false,trick=false,pull=0,chute=0,rush=0,safe=0;
  let bits=[],surface=[];
  const met=new Map(),cheered=new Set();
  // The first is always there. The other two wait on the hills, and stay when they have been picked up.
- const crew=[{size:1.2,seat:-13,rest:0,joined:1},{size:.8,seat:20,rest:38,joined:0,home:6000},{size:.64,seat:-31,rest:-34,joined:0,home:17000}].map(c=>({...c,at:c.home,thrown:0,blink:2+Math.random()*3}));
+ const crew=[{size:1.2,seat:-13,rest:-21,joined:1},{size:.8,seat:20,rest:19,joined:0,home:6000},{size:.64,seat:-31,rest:-51,joined:0,home:17000}].map(c=>({...c,at:c.home,thrown:0,blink:2+Math.random()*3}));
  const between=(a,b)=>a+Math.random()*(b-a),mix=(a,b,k)=>a+(b-a)*k,bound=(v,a,b)=>Math.max(a,Math.min(b,v)),toward=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)),smooth=k=>{k=bound(k,0,1);return k*k*(3-2*k)};
  const chance=n=>{const s=Math.sin(n*127.1+31.7)*43758.5453;return s-Math.floor(s)};
  // At rest they are a small figure at the bottom of the page. The width and all drawing are in the measures of the world.
@@ -80,7 +82,8 @@ const ride=(()=>{
    // The page may be drawn anew in the middle of a ride. Then the focus is only gone for a moment.
    canvas.addEventListener('blur',()=>setTimeout(()=>{if(byKeys&&document.activeElement!==canvas)leave()}));
    window.addEventListener('blur',leave);
-   window.addEventListener('scene',()=>{if(!frame&&wide)draw()});
+   // When the plan is scrolled sideways they follow at once, and do not wait for the next picture.
+   window.addEventListener('scene',()=>{if(wide&&!change)draw()});
    canvas.addEventListener('keydown',e=>{
      if(e.key==='Escape'&&playing){e.stopPropagation();return leave()}
      if(![' ','ArrowUp','Enter'].includes(e.key))return;
@@ -100,8 +103,10 @@ const ride=(()=>{
  function room(){
    const slot=canvas.parentElement;
    if(!slot)return;
-   slot.parentElement?.classList.toggle('riding',playing||change>.3);
+   slot.parentElement?.classList.toggle('riding',playing&&drawn===1||change>.3);
    canvas.style.top=Number(slot.dataset.ground)-tall+14+'px';
+   // The line is held where it is, also when the plan has been drawn anew under it.
+   if(drawn||shown){drawUpLine(drawn**2.1,canvas.getBoundingClientRect().top+tall-8);shown=drawn}
  }
  function fine(){
    const sharp=Math.min(2,devicePixelRatio||1);
@@ -116,12 +121,12 @@ const ride=(()=>{
  }
  function tick(now){
    // Someone who only stands there and looks is drawn a few times a second, and not at all once the pointer lies still.
-   const still=!change&&!playing,since=now-last;
+   const still=!change&&!playing&&!drawn,since=now-last;
    const dt=Math.min(.05,since/1000);
    last=now;
    for(let i=0;i<4;i++)move(dt/4);
    room();draw();
-   if(!canvas.isConnected||still&&near&&now-moved>1500||!near&&!change&&wake<.01&&!bits.length){frame=0;if(!canvas.isConnected)leave();return}
+   if(!canvas.isConnected||still&&near&&now-moved>1500||!near&&!change&&!drawn&&wake<.01&&!bits.length){frame=0;if(!canvas.isConnected)leave();return}
    // Most of the work is in showing each picture, whatever is in it. Thirty in a second are enough for hills that roll by.
    setTimeout(()=>{frame=requestAnimationFrame(tick)},Math.max(0,now+(still&&near&&wake>.95?95:28)-performance.now()));
  }
@@ -129,7 +134,9 @@ const ride=(()=>{
 
  function move(dt){
    clock+=dt;
-   change=bound(change+(playing?dt/1.15:-dt/.95),0,1);
+   if(playing&&drawn<1){drawn=Math.min(1,drawn+dt/.62);if(drawn===1){squash=-.34;spring=-3}}
+   else if(!playing&&!change)drawn=Math.max(0,drawn-dt/.5);
+   change=bound(change+(playing?drawn===1?dt/1.15:0:-dt/.95),0,1);
    wake=toward(wake,near?1:0,6,dt);if(!near&&wake<.012)wake=0;
    joy=Math.max(0,joy-dt);dizzy=Math.max(0,dizzy-dt);wants=Math.max(0,wants-dt);spring+=(-300*squash-11*spring)*dt;squash=bound(squash+spring*dt,-.8,.8);rush=Math.max(0,rush-dt);safe=Math.max(0,safe-dt);
    for(const [n,ago] of met)met.set(n,ago+dt);
@@ -390,11 +397,13 @@ const ride=(()=>{
    for(const b of bits){pen.globalAlpha=Math.min(1,b.life*3.5);pen.fillStyle={water:'rgba(75,106,133,.7)',gold:'#d9a441',grass:'#b9b19c'}[b.kind];if(b.kind==='leaf')leaf(b.x,b.y,clock*6+b.shade*9,b.shade,Math.min(1,b.life*2.5));else ball(b.x,b.y,b.kind==='water'?1.6:2.3)}
    pen.globalAlpha=1;pen.restore();
  }
- // The umbrella and everyone in it. It comes up from behind the back, opens over the head and swings round to be ridden in.
+ // The umbrella and everyone in it. At rest its pole goes down into the line of today. It is lifted, and swings round to be ridden in.
+ // Close to the left edge, as on a phone, they stand on the other side of the pole.
+ const side=()=>rest()<44?-1:1;
  function everyone(){
-   const k=smooth(change),out=smooth(change/.34),over=smooth((change-.36)/.5),open=mix(.2,1,smooth((change-.24)/.3)),mid=spot(),size=mix(.066,deep,out),depth=306*deep,ang=tilt+spin,hang=smooth(chute),low=1-squash*.3;
+   const k=smooth(change),out=smooth(change/.3),over=smooth((change-.3)/.52),mid=spot(),size=deep,turned=side(),depth=306*deep,ang=tilt+spin,hang=smooth(chute),low=1-squash*.3;
    const boat={x:mid+Math.sin(tilt)*depth,y:y+camera-Math.cos(tilt)*depth*low};
-   const cx=mix(mix(mid+16*out,boat.x,over)+Math.sin(Math.PI*over)*34,mid,hang)+Math.sin(Math.PI*hang)*30,cy=mix(mix(floor-14-46*out,boat.y,over),y+camera-100,hang),facing=mix(.22*out,Math.PI+ang,over)-Math.PI*hang;
+   const cx=mix(mix(mid,boat.x,over)+Math.sin(Math.PI*over)*34,mid,hang)+Math.sin(Math.PI*hang)*30,cy=mix(mix(floor-47-13*out,boat.y,over),y+camera-100,hang),facing=mix(.1*out*turned,Math.PI+ang,over)-Math.PI*hang;
    // Under the parachute the first two hold the handle, and the smallest holds on to a foot.
    const under=(sx,sy)=>[cx+Math.cos(tilt)*sx-Math.sin(tilt)*sy,cy+Math.sin(tilt)*sx+Math.cos(tilt)*sy],places=[[-11,64],[17,58],[-15,87]];
    const arm=(i,from,to)=>{pen.strokeStyle=coats[i][0];pen.lineWidth=7*crew[i].size;pen.lineCap='round';pen.beginPath();pen.moveTo(...under(...from));pen.lineTo(...under(...to));pen.stroke()};
@@ -406,23 +415,22 @@ const ride=(()=>{
      const hop=c.joined<1?Math.sin(Math.PI*c.joined)*34:0,from=c.joined<1?mix(screen(c.at),sit[0],c.joined):0;
      const base=mix(ground(x)+camera-3,sit[1],late)-Math.sin(Math.PI*late)*44-hop;
      const [hx,hy]=under(...places[i]);
-     friend(c,i,mix(c.joined<1?from:mix(mid+c.rest,sit[0],late),hx,hang),mix(base,hy,hang),mix(ang*late,tilt*1.6+Math.sin(clock*4+i*2)*.07,hang),1-.12*late,look);
+     friend(c,i,mix(c.joined<1?from:mix(mid+c.rest*turned,sit[0],late),hx,hang),mix(base,hy,hang),mix(ang*late,tilt*1.6+Math.sin(clock*4+i*2)*.07,hang),1-.12*late,look);
    }};
    const paint=part=>{
      pen.save();pen.translate(cx,cy);pen.rotate(facing);pen.scale(size*(1+squash*.1),size*low);
-     if(part!=='top'){pen.strokeStyle='#c08a26';pen.lineWidth=27;pen.lineCap='round';pen.stroke(pole(mix(40,150,k)))}
-     if(part!=='pole'){pen.scale(open,1);pen.fillStyle='#4b6a85';pen.fill(top(squash*1.6))}
+     if(part!=='top'){pen.strokeStyle='#c08a26';pen.lineWidth=27;pen.lineCap='round';pen.stroke(out?pole(mix(170,mix(40,150,k),out)):new Path2D(`M0 -340V${mix(400,190,smooth((drawn-.92)/.08))}`))}
+     if(part!=='pole'){pen.fillStyle='#4b6a85';pen.fill(top(squash*1.6))}
      pen.restore();
    };
-   if(!change)seated();
-   else if(hang>.5){
+   if(hang>.5){
      paint();seated();
      arm(0,[-3,40],[0,22]);if(crew[1].joined===1)arm(1,[11,38],[1,31]);if(crew[2].joined===1)arm(2,[-14,69],[-13,61]);
    }
    else if(over<.5){
      paint();seated();
-     // A paw holds it up.
-     if(out>.5&&over<.12){pen.strokeStyle='#a9825a';pen.lineWidth=7;pen.lineCap='round';pen.beginPath();pen.moveTo(mid+15,floor-20);pen.lineTo(cx-Math.sin(facing)*70*size,cy+Math.cos(facing)*70*size);pen.stroke()}
+     // A paw holds it.
+     if(over<.12){const low=30-6*out;pen.strokeStyle='#a9825a';pen.lineWidth=7;pen.lineCap='round';pen.beginPath();pen.moveTo(mid-11*turned,floor-21-3*out);pen.lineTo(cx-Math.sin(facing)*low,cy+Math.cos(facing)*low);pen.stroke()}
    }else{paint('pole');seated();paint('top')}
    if(dizzy>0){pen.fillStyle='#d9a441';for(let i=0;i<3;i++){const a=clock*7+i*turn/3;ball(cx+Math.cos(a)*20,cy-50+Math.sin(a)*5,2.2)}}
  }
@@ -431,7 +439,7 @@ const ride=(()=>{
    const slot=document.querySelector('#rain');
    if(!slot)return;
    if(!canvas)make();
-   slot.append(canvas);room();fitIn();
+   slot.append(canvas);room();if(drawn)shown=1;fitIn();
    if(byKeys&&playing)canvas.focus({preventScroll:true});
  }};
 })();

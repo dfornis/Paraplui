@@ -89,7 +89,7 @@ function track(apps,tasks,width,named=[]){
 // How far the plan has been scrolled, in days from today. A new drawing starts where the last one was.
 let scrolled=0,following=0;
 const todayPx=()=>scale(...range())(today())*trackWidth()/100;
-function placeStrip(){const el=$('.strip');if(el){el.scrollLeft=todayPx()+scrolled*trackWidth()-(innerWidth>760?22:12);markStrip(el);followNames(el);moveScene(el.scrollLeft);cutBlades();settleScene()}}
+function placeStrip(){const el=$('.strip');if(el){el.scrollLeft=todayPx()+scrolled*trackWidth()-(innerWidth>760?22:28);markStrip(el);followNames(el);moveScene(el.scrollLeft);cutBlades();settleScene()}}
 // A name follows along as long as any part of its line is seen, so that a line never seems to belong to another name.
 // It runs on the shared page too, and uses nothing from outside.
 function followNames(strip){
@@ -113,7 +113,7 @@ const markStrip=el=>el.classList.toggle('moved',Math.abs(scrolled)*trackWidth()>
 document.addEventListener('scroll',e=>{
  const el=e.target;
  if(!el.classList?.contains('strip'))return;
- scrolled=(el.scrollLeft+(innerWidth>760?22:12)-todayPx())/trackWidth();markStrip(el);moveScene(el.scrollLeft);
+ scrolled=(el.scrollLeft+(innerWidth>760?22:28)-todayPx())/trackWidth();markStrip(el);moveScene(el.scrollLeft);
  cancelAnimationFrame(following);following=requestAnimationFrame(()=>followNames(el));
 },true);
 function slide(months){

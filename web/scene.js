@@ -43,16 +43,16 @@ function cutBlades(){
  }
 }
 function landscape(width,names){
- const [from,to]=range(),x=scale(from,to),px=d=>names+x(d)*width/100,all=names+width,now=px(today()),edge=now-22+Math.min(1280,($('#main')?.clientWidth||1331)-51)-names;
+ const [from,to]=range(),x=scale(from,to),px=d=>names+x(d)*width/100,all=names+width,now=px(today()),near=now-(names?22+names:28),edge=now-(names?22:28)+Math.min(1280,($('#main')?.clientWidth||1331)-51)-names;
  // Each name lies on a pale leaf at the top of a thin stalk. One that would run out of sight lies to the left of it.
  const list=signs().filter(s=>s.d<to).map(s=>{
-   const w=long(s.when,true)+long(s.text)+34,at=px(s.d),flip=at<edge&&at+w>edge-4;
+   const w=long(s.when,true)+long(s.text)+34,at=px(s.d),flip=at<edge&&at+w>edge-4&&at-w>near+4;
    return {...s,at,flip,w,a:flip?at-w:at-2,b:flip?at+2:at+w};
  });
  // The first to come stands highest, so that no stalk has to pass through the name of another.
- // Beside names that stand to the left there are other orders too, and the one with the fewest crossings is taken.
+ // What comes in the next few days stands over the umbrella. Beside names that stand to the left there are other orders too, and the one with the fewest crossings is taken.
  const meets=(s,o)=>s.a<o.b+7&&o.a<s.b+7,left=list.filter(s=>s.flip),right=list.filter(s=>!s.flip).reverse();
- const stand=order=>{const n=new Map();for(const s of order)n.set(s,Math.max(-1,...[...n].filter(([o])=>meets(s,o)).map(([,k])=>k))+1);return n};
+ const stand=order=>{const n=new Map();for(const s of order)n.set(s,Math.max(shows('game')&&s.a<now+30&&s.b>now-34?0:-1,...[...n].filter(([o])=>meets(s,o)).map(([,k])=>k))+1);return n};
  const cost=n=>list.reduce((sum,s)=>sum+list.filter(o=>o!==s&&o.at>s.a&&o.at<s.b&&n.get(o)>n.get(s)).length,0)*100+Math.max(0,...n.values());
  const lanes=[[...left,...right],[...right,...left],[...list].reverse()].map(stand).sort((a,b)=>cost(a)-cost(b))[0];
  for(const s of list)s.n=lanes.get(s);
@@ -75,9 +75,21 @@ function landscape(width,names){
  const days=marks.filter(([d,text])=>d>today()||px(d)+5+long(text)<now-26).filter(([d])=>names||px(d)<now-20||px(d)>now+long(day,true)+14).map(([d,text])=>`<path d="M${at(d)} 5v14" stroke="#cfc6b4"/><text x="${at(d)+5}" y="16">${esc(text)}</text>`).join('');
  return `<div class="scene" style="height:${tall}px">
  <svg class="far" width="${all}" height="${tall}" aria-hidden="true"><path d="${wave(u=>g-34+17*Math.sin(u/205+1),all)}" fill="#f0eee1"/><path d="${wave(u=>g-15+11*Math.sin(u/139+4),all)}" fill="#e3e5d2"/></svg>
- <svg class="land" width="${all}" height="${tall}">${posts.join('')}<path d="${wave(G,all)}" fill="#c5cda9"/>${boards.join('')}<path d="M${now} ${g+4}V${tall}" stroke="var(--gold)" stroke-width="2"/></svg>
+ <svg class="land" width="${all}" height="${tall}">${posts.join('')}<path d="${wave(G,all)}" fill="#c5cda9"/>${boards.join('')}<path class="today" data-line="${now},${g+4},${tall}" d="M${now} ${g+4}V${tall}" stroke="var(--gold)" stroke-width="2"/></svg>
  ${shows('game')?`<div id="rain" style="height:${tall}px" data-ground="${g-4}"></div>`:''}</div><div class="days"><span class="shift">${act(icon('back',14),'slide','-2','mini',tr('Earlier'))}${act(icon('next',14),'slide','2','mini',tr('Later'))}<span class="grow"></span>${act(esc(day),'slide','0','back')}</span>
- <div><svg class="earth" width="${width}" height="24">${days}<path d="M${now-names} 0V24" stroke="var(--gold)" stroke-width="2"/>${names?'':`<text class="day" x="${now+5}" y="16">${esc(day)}</text>`}</svg></div></div>`;
+ <div><svg class="earth" width="${width}" height="24">${days}<path class="today" data-line="${now-names},0,24" d="M${now-names} 0V24" stroke="var(--gold)" stroke-width="2"/>${names?'':`<text class="day" x="${now+5}" y="16">${esc(day)}</text>`}</svg></div></div>`;
+}
+// The line of today is drawn up into the pole of the umbrella, from what is seen of it down on the page. All the way up is 1.
+function drawUpLine(k,ground){
+ const parts=[...document.querySelectorAll('.board .today,.board .now')].map(el=>{
+   if(el.dataset.line){const [x,a,b]=el.dataset.line.split(',').map(Number),top=el.ownerSVGElement.getBoundingClientRect().top;return {el,x,a,top:top+a,high:b-a}}
+   return {el,top:el.getBoundingClientRect().top,high:el.offsetHeight};
+ }).filter(p=>p.high);
+ const low=Math.min(innerHeight,Math.max(ground,...parts.map(p=>p.top+p.high))),end=k?low-k*(low-ground):Infinity;
+ for(const {el,x,a,top,high} of parts){
+   const part=Math.max(0,Math.min(1,(end-top)/high));
+   if(a!==undefined)el.setAttribute('d',`M${x} ${a}V${a+high*part}`);else el.style.transform=part<1?`scaleY(${part})`:'';
+ }
 }
 // The landscape goes with the plan when that is scrolled, and what is far away goes more slowly.
 function moveScene(left){

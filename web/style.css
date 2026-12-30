@@ -245,7 +245,7 @@ del{color:var(--soft);text-decoration-color:var(--rule)}ins{text-decoration:none
 /* The landscape over the plan is its line of time */
 .scene{position:relative;overflow:hidden;background:linear-gradient(#fffdf9,#f9f6ec)}.scene>svg{position:absolute;left:0;bottom:0;display:block;overflow:visible}
 :is(.scene,.days) text{font-size:11px;fill:#57534b}.days .day{font-weight:600;fill:var(--ink)}
-.land,.far{transition:opacity .35s}.riding :is(.land,.far){opacity:0;pointer-events:none;transition-delay:.3s}
+.land,.far{transition:opacity .35s}.riding :is(.land,.far){opacity:0;pointer-events:none;transition-delay:.5s}
 .land [data-sign]{cursor:pointer;transition:opacity .2s}.land .off{opacity:.2}
 #rain{position:absolute;inset:auto 0 0;margin:0;pointer-events:none}#rain .drizzle{bottom:auto;pointer-events:auto}.scene:not(.riding) .drizzle{clip-path:inset(0 calc(100% - var(--spot,340px) - 54px) 0 calc(var(--spot,340px) - 54px))}
 /* The days lie on a band of their own, that follows along when the page is scrolled. */
@@ -276,7 +276,7 @@ del{color:var(--soft);text-decoration-color:var(--rule)}ins{text-decoration:none
 .board .r>.what{padding-block:9px}
 
 .leaves{z-index:4;pointer-events:none;height:100%;overflow:hidden}.article{padding-right:22px}
-.board{isolation:isolate}.board .floor .lines .now{top:-4px;margin-left:-1px}.shared #main{max-width:calc(1080px + 2*var(--pad))}
+.board{isolation:isolate}.board .now{margin-left:-1px;transform-origin:top}.board .floor .lines .now{top:-4px}.shared #main{max-width:calc(1080px + 2*var(--pad))}
 
 /* What is pointed at is lit everywhere it stands, but only just. Nothing changes its size, so nothing moves. */
 .app .name,.article :is(.task,.line[data-of]),.land text,.board .s>.line>.text{transition:background-color .22s,fill .22s,stroke .22s}
